@@ -18,13 +18,17 @@ updates:
       - dependency-name: "tauri-plugin-*"
       # Must stay on the same major version Tauri itself uses, or the
       # Windows types no longer match (see PR 12).
+      # (For 0.x crates Dependabot calls 0.62 -> 0.101 a "minor" jump.)
       - dependency-name: "windows"
-        update-types: ["version-update:semver-major"]
+        update-types:
+          ["version-update:semver-minor", "version-update:semver-major"]
       # 0.3+ needs symphonia 0.6; upgrade both together by hand (see PR 11).
       - dependency-name: "symphonia-adapter-libopus"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+        update-types:
+          ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: "symphonia"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+        update-types:
+          ["version-update:semver-minor", "version-update:semver-major"]
 
   # JavaScript packages (Bun reads bun.lock). Monthly, minor and patch grouped.
   - package-ecosystem: bun
