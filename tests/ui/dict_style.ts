@@ -10,17 +10,18 @@
 //
 // It talks to the app window over WebView2's debugging port (9342).
 import { mkdirSync, writeFileSync, existsSync, renameSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const SANDBOX = process.env.UX_SANDBOX ?? join(tmpdir(), "sotto-sandbox-dict");
+const SANDBOX = process.env.UX_SANDBOX ?? "";
+if (!SANDBOX) throw new Error("Set UX_SANDBOX to the sandbox folder.");
 const EXE = join(SANDBOX, "sotto.exe");
 const MODEL = join(SANDBOX, "Data/ai_cleanup/Qwen3.5-2B-Q4_K_M.gguf");
 const PORT = 9342;
 const scenario = process.argv[2];
 const shots = process.argv.includes("--shots")
   ? process.argv[process.argv.indexOf("--shots") + 1]
-  : join(tmpdir(), "sotto-shots-dict");
+  : "";
+if (!shots) throw new Error("Pass --shots <folder>.");
 mkdirSync(shots, { recursive: true });
 
 let failures = 0;

@@ -43,20 +43,26 @@ if (!seed || !shots)
   throw new Error("usage: bun tests/ui/polish_walk.ts <seed> <shots>");
 setShotsDir(shots);
 
+// A value written into the page's code: escaped so no character can end it early.
+const lit = (v: unknown): string =>
+  JSON.stringify(v).replace(
+    /[<>\u2028\u2029]/g,
+    (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+  );
 const typeInto = (placeholder: string, value: string) =>
   js<boolean>(
-    `(() => { const el = [...document.querySelectorAll('input, textarea')].find(i => (i.placeholder || '') === ${JSON.stringify(placeholder)}); if (!el) return false; const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`,
+    `(() => { const el = [...document.querySelectorAll('input, textarea')].find(i => (i.placeholder || '') === ${lit(placeholder)}); if (!el) return false; const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${lit(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`,
   );
 const goTo = async (label: string) => {
   const ok = await js<boolean>(
-    `(() => { const b = [...document.querySelectorAll('nav button, nav [role=button], nav a')].find(e => e.innerText.trim() === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true; })()`,
+    `(() => { const b = [...document.querySelectorAll('nav button, nav [role=button], nav a')].find(e => e.innerText.trim() === ${lit(label)}); if (!b) return false; b.click(); return true; })()`,
   );
   await Bun.sleep(700);
   return ok;
 };
-const pressButton = (text: RegExp) =>
+const pressButton = (pattern: RegExp) =>
   js<boolean>(
-    `(() => { const b = [...document.querySelectorAll('button')].find(x => ${text}.test(x.innerText.trim()) && !x.disabled); if (!b) return false; b.click(); return true; })()`,
+    `(() => { const b = [...document.querySelectorAll('button')].find(x => new RegExp(${lit(pattern.source)}).test(x.innerText.trim()) && !x.disabled); if (!b) return false; b.click(); return true; })()`,
   );
 /** Section titles on the page in order, and the rows under each. */
 const sections = () =>
