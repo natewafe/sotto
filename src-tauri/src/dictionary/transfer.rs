@@ -276,7 +276,10 @@ mod tests {
             "# Sotto dictionary: right spelling <- sounds like, sounds like\n"
         );
         assert_eq!(export_csv(&[]), "word,sounds_like\n");
-        assert!(parse("a.txt", &export_text(&[])).unwrap().entries.is_empty());
+        assert!(parse("a.txt", &export_text(&[]))
+            .unwrap()
+            .entries
+            .is_empty());
         assert!(parse("a.csv", &export_csv(&[])).unwrap().entries.is_empty());
     }
 
