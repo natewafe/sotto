@@ -31,7 +31,7 @@ $started = Get-Date
 function Fail($msg) { throw $msg }
 
 # Everything this script sets, so it can be put back.
-$touched = 'SOTTO_STUDENT_EDITION', 'VITE_STUDENT_EDITION', 'HANDY_VC_REDIST_DIRS', 'CARGO_TARGET_DIR'
+$touched = 'SOTTO_STUDENT_EDITION', 'VITE_STUDENT_EDITION', 'HANDY_VC_REDIST_DIRS', 'CARGO_TARGET_DIR', 'RUSTFLAGS'
 $saved = @{}
 foreach ($n in $touched) { $saved[$n] = [Environment]::GetEnvironmentVariable($n, 'Process') }
 $savedLocation = Get-Location
@@ -65,6 +65,19 @@ try {
   if (-not $omp -or -not (Test-Path (Join-Path $omp.FullName 'vcomp140.dll'))) { Fail "VC++ OpenMP folder missing or incomplete under $archDir" }
   $env:HANDY_VC_REDIST_DIRS = "$($crt.FullName);$($omp.FullName)"
   Write-Host "HANDY_VC_REDIST_DIRS = $env:HANDY_VC_REDIST_DIRS"
+
+  # Rust writes the build machine's folder names (your Windows user name, the
+  # cargo folder) into the program for error messages. Replace them with neutral
+  # names. This removes most of them from sotto.exe (933 -> 149 in a test); the C++ DLLs
+  # (ggml, transcribe) still carry some, which needs a fix in their own build. Later
+  # --remap-path-prefix wins. Paths with spaces would break this line.
+  $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+  $rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+  $env:RUSTFLAGS = (@($env:RUSTFLAGS,
+    "--remap-path-prefix=$($env:USERPROFILE)=user",
+    "--remap-path-prefix=$cargoHome=cargo",
+    "--remap-path-prefix=$rustupHome=rustup",
+    "--remap-path-prefix=$repo=src") | Where-Object { $_ }) -join ' '
 
   # ---- 3. student edition (undone in `finally`) ----------------------------
   $env:SOTTO_STUDENT_EDITION = '1'
