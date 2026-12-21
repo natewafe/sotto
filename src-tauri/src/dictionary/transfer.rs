@@ -241,6 +241,58 @@ mod tests {
         assert_eq!(parse("a.csv", &export_csv(&list)).unwrap().entries, list);
     }
 
+    /// The exact bytes of the two export files, so a file a user opens in
+    /// Notepad or a spreadsheet looks the way the Dictionary page promises.
+    #[test]
+    fn the_export_files_are_exactly_what_people_expect() {
+        let list = vec![
+            DictionaryEntry::new("Claude", &["clawed", "claud"]),
+            DictionaryEntry::new("Anthropic", &[]),
+            DictionaryEntry::new("Say \"hi\", ok", &["say hi ok"]),
+            DictionaryEntry::new("Siobhán", &["shivon"]),
+        ];
+        assert_eq!(
+            export_text(&list),
+            "# Sotto dictionary: right spelling <- sounds like, sounds like\n\
+             Claude <- clawed, claud\n\
+             Anthropic\n\
+             Say \"hi\", ok <- say hi ok\n\
+             Siobhán <- shivon\n"
+        );
+        assert_eq!(
+            export_csv(&list),
+            "word,sounds_like\n\
+             Claude,clawed;claud\n\
+             Anthropic,\n\
+             \"Say \"\"hi\"\", ok\",say hi ok\n\
+             Siobhán,shivon\n"
+        );
+    }
+
+    #[test]
+    fn an_empty_dictionary_exports_only_the_header() {
+        assert_eq!(
+            export_text(&[]),
+            "# Sotto dictionary: right spelling <- sounds like, sounds like\n"
+        );
+        assert_eq!(export_csv(&[]), "word,sounds_like\n");
+        assert!(parse("a.txt", &export_text(&[])).unwrap().entries.is_empty());
+        assert!(parse("a.csv", &export_csv(&[])).unwrap().entries.is_empty());
+    }
+
+    /// A file written by a spreadsheet: Windows line endings and a byte order mark.
+    #[test]
+    fn csv_from_a_spreadsheet_with_windows_line_endings_imports() {
+        let got = parse(
+            "words.csv",
+            "\u{feff}word,sounds_like\r\nClaude,clawed;claud\r\nAnthropic,\r\n",
+        )
+        .unwrap();
+        assert_eq!(got.entries.len(), 2);
+        assert_eq!(got.entries[0].sounds_like, vec!["clawed", "claud"]);
+        assert!(got.entries[1].sounds_like.is_empty());
+    }
+
     #[test]
     fn a_byte_order_mark_and_duplicates_are_handled() {
         let got = parse("a.txt", "\u{feff}Claude <- clawed\nclaude <- claud\n").unwrap();
