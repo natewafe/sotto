@@ -7,8 +7,8 @@
 //   resume    same sandbox, normal address: Retry, real download, practice,
 //             slow laptop, Light, Finish, landing page
 //
-// The copy lives in C:\b\sandbox-stu with a `portable` marker, so everything it
-// stores stays in C:\b\sandbox-stu\Data. Nothing is written to %APPDATA%.
+// The copy lives in the sandbox folder (see harness.ts) with a `portable` marker,
+// so everything it stores stays in its Data folder. Nothing is written to %APPDATA%.
 // It talks to the app window over WebView2's debugging port (9333).
 
 import {

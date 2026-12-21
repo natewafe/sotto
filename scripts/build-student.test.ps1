@@ -12,8 +12,8 @@ $repo = Join-Path $env:TEMP 'sotto-test-repo'
 Check (Throws { Resolve-StudentTargetDir -Requested (Join-Path $repo 'src-tauri\target') -RepoRoot $repo }) 'refuses <repo>\src-tauri\target'
 Check (Throws { Resolve-StudentTargetDir -Requested (Join-Path $repo 'src-tauri') -RepoRoot $repo }) 'refuses <repo>\src-tauri'
 Check (Throws { Resolve-StudentTargetDir -Requested (Join-Path $repo 'src-tauri\..\src-tauri\target') -RepoRoot $repo }) 'refuses a path that only looks different'
-Check ((Resolve-StudentTargetDir -Requested 'C:\b\target-x' -RepoRoot $repo) -eq 'C:\b\target-x') 'accepts a separate folder'
-Check ((Resolve-StudentTargetDir -Requested '' -RepoRoot $repo -Default 'C:\b\target-d') -eq 'C:\b\target-d') 'unset means the separate default'
+Check ((Resolve-StudentTargetDir -Requested 'C:\sotto-x' -RepoRoot $repo) -eq 'C:\sotto-x') 'accepts a separate folder'
+Check ((Resolve-StudentTargetDir -Requested '' -RepoRoot $repo -Default 'C:\sotto-d') -eq 'C:\sotto-d') 'unset means the separate default'
 
 # -- installer script checks
 $dir = Join-Path $env:TEMP 'sotto-test-nsi'

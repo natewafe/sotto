@@ -1,5 +1,5 @@
 // Drives the Dictionary page and the Style card in an ISOLATED copy of the
-// Sotto student app (C:\b\sb-dict, portable: nothing is written to %APPDATA%).
+// Sotto student app (a folder under the temp folder, portable: nothing is written to %APPDATA%).
 //
 //   bun tests/ui/dict_style.ts <scenario> --shots <folder>
 //
@@ -10,16 +10,17 @@
 //
 // It talks to the app window over WebView2's debugging port (9342).
 import { mkdirSync, writeFileSync, existsSync, renameSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const SANDBOX = "C:/b/sb-dict";
+const SANDBOX = process.env.UX_SANDBOX ?? join(tmpdir(), "sotto-sandbox-dict");
 const EXE = join(SANDBOX, "sotto.exe");
 const MODEL = join(SANDBOX, "Data/ai_cleanup/Qwen3.5-2B-Q4_K_M.gguf");
 const PORT = 9342;
 const scenario = process.argv[2];
 const shots = process.argv.includes("--shots")
   ? process.argv[process.argv.indexOf("--shots") + 1]
-  : "C:/b/night/shots/dict";
+  : join(tmpdir(), "sotto-shots-dict");
 mkdirSync(shots, { recursive: true });
 
 let failures = 0;
@@ -183,7 +184,7 @@ try {
     await shot("3-dictionary-page");
     check(await typeInto("Claude", "Claude"), "typed the right spelling");
     check(
-      await typeInto("clawed", "clawed, claud, cloud code"),
+      await typeInto("clawed", "clawed, claud, clod"),
       "typed the sounds-like forms",
     );
     await shot("4-dictionary-add-form-with-warning-check");
@@ -196,7 +197,7 @@ try {
     check(
       await typeInto(
         "Type something",
-        "I asked clawed to review the cloud code. The cloud provider is fine.",
+        "I asked clawed to review it. The cloud provider is fine.",
       ),
       "typed a Try-it sentence",
     );

@@ -17,12 +17,17 @@ import {
   writeFileSync,
   readdirSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export const SRC_RELEASE = process.env.UX_RELEASE ?? "C:/b/target-stu/release";
+// Defaults sit under the temp folder; set the UX_* variables to use your own.
+export const SRC_RELEASE =
+  process.env.UX_RELEASE ?? join(tmpdir(), "sotto-target", "release");
 export const SRC_RESOURCES =
-  process.env.UX_RESOURCES ?? "C:/b/stu/src-tauri/resources";
-export const SANDBOX = process.env.UX_SANDBOX ?? "C:/b/sb-ux";
+  process.env.UX_RESOURCES ??
+  join(import.meta.dir, "..", "..", "src-tauri", "resources");
+export const SANDBOX =
+  process.env.UX_SANDBOX ?? join(tmpdir(), "sotto-sandbox");
 export const PORT = Number(process.env.UX_PORT ?? 9341);
 export const EXE = join(SANDBOX, "sotto.exe");
 

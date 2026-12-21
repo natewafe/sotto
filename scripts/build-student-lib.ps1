@@ -3,19 +3,19 @@
 
 # Where the student build may put its files. Returns the full path, or throws.
 # The default is a folder of its own; the repo's own src-tauri\target is refused,
-# because the owner's normal build (and his running handy.exe) lives there.
+# because the normal build (and any copy of the app that is running from it) lives there.
 function Resolve-StudentTargetDir {
   param([string]$Requested, [Parameter(Mandatory = $true)][string]$RepoRoot, [string]$Default = '')
-  # The default is a short folder of its own. Nathan's machine has C:\b; a
-  # GitHub runner does not, so it falls back to a short folder under TEMP.
+  # The default is a short folder of its own under TEMP (Windows paths over 260
+  # characters break the native build, so keep any folder you choose short).
   if (-not $Default) {
-    $Default = if (Test-Path 'C:\b') { 'C:\b\target-stu' } else { Join-Path ([System.IO.Path]::GetTempPath()) 'sotto-target' }
+    $Default = Join-Path ([System.IO.Path]::GetTempPath()) 'sotto-target'
   }
   $dir = if ($Requested) { $Requested } else { $Default }
   $full = [System.IO.Path]::GetFullPath($dir).TrimEnd('\')
   $tauriDir = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot 'src-tauri')).TrimEnd('\')
   if ($full -eq $tauriDir -or $full.StartsWith($tauriDir + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
-    throw "CARGO_TARGET_DIR is '$full', inside the source folder. That is where the normal Handy build goes and it would be overwritten. Use a separate folder such as C:\b\target-stu."
+    throw "CARGO_TARGET_DIR is '$full', inside the source folder. That is where the normal Handy build goes and it would be overwritten. Use a separate, short folder such as C:\sotto-target."
   }
   return $full
 }

@@ -11,7 +11,7 @@ How to build Sotto from source. Sotto's installer is for **Windows**. The code i
 - The [Vulkan SDK](https://vulkan.lunarg.com/sdk/home) (`winget install KhronosGroup.VulkanSDK`). Open a new terminal afterwards so `VULKAN_SDK` is set.
 - [Tauri prerequisites](https://tauri.app/start/prerequisites/) (WebView2 is already on Windows 10/11)
 
-Keep the build folder path **short** (for example `C:\b\target`). Windows paths over 260 characters break the native build. Set `CARGO_TARGET_DIR` to a short folder if your checkout is deep.
+Keep the build folder path **short** (for example `C:\sotto-target`). Windows paths over 260 characters break the native build. Set `CARGO_TARGET_DIR` to a short folder if your checkout is deep.
 
 ## Get the code and install packages
 
@@ -35,7 +35,7 @@ bun run tauri dev
 powershell -ExecutionPolicy Bypass -File scripts\build-student.ps1
 ```
 
-This builds the "class mode" installer (NSIS, per-user, unsigned): app name **Sotto**, app id `com.nathan.sotto`, no cloud AI providers, no kept recordings, and signed update checks against this repository's GitHub releases (see `docs/privacy.md`). It checks the tools, builds into `C:\b\target-stu`, checks the installer holds the needed DLLs and none of Handy's picture files, then prints the installer path, size and SHA-256. The student settings are turned on for that script only and put back afterwards. It fetches `llama-server` (pinned, SHA-256 checked) with `scripts\fetch-llama-server.ps1` if it is missing; that is the program that runs AI cleanup on your computer. For local AI cleanup in a normal build, run that script once too.
+This builds the "class mode" installer (NSIS, per-user, unsigned): app name **Sotto**, app id `com.nathan.sotto`, no cloud AI providers, no kept recordings, and signed update checks against this repository's GitHub releases (see `docs/privacy.md`). It checks the tools, builds into `%TEMP%\sotto-target` (or the folder in `CARGO_TARGET_DIR`), checks the installer holds the needed DLLs and none of Handy's picture files, then prints the installer path, size and SHA-256. The student settings are turned on for that script only and put back afterwards. It fetches `llama-server` (pinned, SHA-256 checked) with `scripts\fetch-llama-server.ps1` if it is missing; that is the program that runs AI cleanup on your computer. For local AI cleanup in a normal build, run that script once too.
 
 ## Build the normal (full) app
 
@@ -74,7 +74,7 @@ $env:SOTTO_TEST_BUILD='1'; $env:SOTTO_STUDENT_EDITION='1'; cargo test   # studen
 Windows' 260-character path limit. The native build works around it with a short junction under `%LOCALAPPDATA%\tcs`. If junction creation is blocked, use a short target folder:
 
 ```powershell
-$env:CARGO_TARGET_DIR = "C:\b\target"
+$env:CARGO_TARGET_DIR = "C:\sotto-target"
 ```
 
 ### `tauri build` stops at bundling with `program not found`
