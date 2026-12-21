@@ -62,7 +62,7 @@ symphonia = { version = "0.5.5", features = ["aac", "alac", "isomp4", "mp3", "ai
 # Opus (most .ogg/.opus/.webm voice notes), which symphonia can't decode.
 # Builds libopus from source with cmake. 0.2 is the last for symphonia 0.5;
 # 0.2.3 and older drop 120 ms stereo packets (too small a buffer).
-symphonia-adapter-libopus = "0.2.9"
+symphonia-adapter-libopus = "0.3.0"
 # Resamples a decoded file to 16 kHz; the version handy-recorder already uses.
 rubato = "5"
 handy-recorder = "0.1.2"
