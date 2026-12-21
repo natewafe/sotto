@@ -10,7 +10,13 @@
 // (cleanup and Prompt models), copied into the sandbox's Data folder so
 // nothing is downloaded. See harness.ts for the other settings.
 
-import { cpSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   bodyText,
@@ -249,7 +255,11 @@ try {
   await goTo("About");
   const about = await bodyText();
   check(/Check for updates automatically/.test(about), "auto-check switch");
-  check(/0\.11\.0/.test(about), "About shows 0.11.0");
+  // The version this build was made from (not a fixed number).
+  const version = JSON.parse(
+    readFileSync(join(import.meta.dir, "../../package.json"), "utf8"),
+  ).version as string;
+  check(about.includes(version), `About shows ${version}`);
   check(
     (about.match(/Checking only asks github\.com/g) ?? []).length === 1,
     "the update privacy note is printed once",

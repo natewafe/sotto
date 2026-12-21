@@ -6,8 +6,7 @@ export type DictationPhase = "ready" | "listening" | "working";
 
 /** What the app tells the window (the same events the practice screen uses). */
 export type DictationSignal =
-  | { kind: "recording"; phase: string }
-  | { kind: "complete" };
+  { kind: "recording"; phase: string } | { kind: "complete" };
 
 /**
  * The next phase after a signal. Unknown recording phases count as "working",

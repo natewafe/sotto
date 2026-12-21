@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "react-i18next";
 
 export interface ProgressData {
   id: string;
@@ -20,6 +21,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   size = "medium",
   showSpeed = false,
 }) => {
+  const { t } = useTranslation();
   const sizeClasses = {
     medium: "w-20 h-1.5",
     large: "w-24 h-2",
@@ -49,7 +51,9 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
               // eslint-disable-next-line i18next/no-literal-string
               <span>{item.speed.toFixed(1)}MB/s</span>
             ) : (
-              <span>Downloading...</span>
+              <span>
+                {t("footer.downloading", { progress: Math.round(percentage) })}
+              </span>
             )}
           </div>
         )}
@@ -75,7 +79,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
         })}
       </div>
       <div className="text-xs text-ink-2 min-w-fit">
-        {progress.length} downloading...
+        {t("modelSelector.downloadingMultiple", { count: progress.length })}
       </div>
     </div>
   );

@@ -79,6 +79,17 @@ function attach(url: string): Promise<WebSocket> {
   });
 }
 
+/** The app's main window: a page target showing the app itself (not the
+ * recording-bar overlay, and not the empty page a window starts with). */
+export function isMainWindow(t: { type?: string; url?: string }): boolean {
+  const url = String(t.url ?? "");
+  return (
+    t.type === "page" &&
+    /^(https?:\/\/tauri\.localhost|tauri:\/\/localhost)\//.test(url) &&
+    !url.includes("overlay")
+  );
+}
+
 export async function launch(extraEnv: Record<string, string> = {}) {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env))
@@ -100,9 +111,11 @@ export async function launch(extraEnv: Record<string, string> = {}) {
       const list: any[] = await (
         await fetch(`http://127.0.0.1:${PORT}/json`)
       ).json();
-      target = list.find(
-        (t) => t.type === "page" && !String(t.url).includes("overlay"),
-      );
+      // Only the main window once it has loaded the app. For a moment at
+      // start-up the hidden recording-bar window is listed first with the
+      // address "about:blank"; attaching then gave a blank page and a failed
+      // walk (the "blank screenshots" seen in some runs).
+      target = list.find((t) => isMainWindow(t));
     } catch {
       // not listening yet
     }
@@ -304,6 +317,9 @@ export async function sidebarLabels(): Promise<string[]> {
 
 /** Pretend the app finished one dictation take (same events the real app sends). */
 export async function fakeTake(audio: number, wait: number, outcome = "typed") {
+  // Give a screen that has just opened time to start listening for these
+  // events; sent too early they are missed and the take never registers.
+  await Bun.sleep(1_000);
   await js(`(async () => {
     const emit = (event, payload) =>
       window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event, payload });

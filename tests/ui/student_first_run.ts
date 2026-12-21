@@ -274,10 +274,8 @@ async function landingChecks() {
     "About",
   ])
     check(labels.includes(want), `the sidebar has ${want}`);
-  check(
-    !labels.includes("Dictionary"),
-    "the Dictionary entry stays hidden until it is built",
-  );
+  // The Dictionary page shipped in 0.11.0, so the sidebar must show it.
+  check(labels.includes("Dictionary"), "the sidebar has Dictionary");
   check(
     await js<boolean>(
       `document.querySelectorAll('nav button[data-section]').length >= 7 && !!document.querySelector('nav[aria-label] button[aria-current="page"]')`,
