@@ -317,6 +317,9 @@ export async function sidebarLabels(): Promise<string[]> {
 
 /** Pretend the app finished one dictation take (same events the real app sends). */
 export async function fakeTake(audio: number, wait: number, outcome = "typed") {
+  // Give a screen that has just opened time to start listening for these
+  // events; sent too early they are missed and the take never registers.
+  await Bun.sleep(1_000);
   await js(`(async () => {
     const emit = (event, payload) =>
       window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event, payload });
