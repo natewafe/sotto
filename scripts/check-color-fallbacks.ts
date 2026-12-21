@@ -137,7 +137,7 @@ function resolve(
   seen: string[] = [],
 ): string {
   let out = value;
-  for (let k; (k = out.indexOf("var(")) !== -1; ) {
+  for (let k; (k = out.indexOf("var(")) !== -1;) {
     const end = closeOf(out, k + 3);
     const [name, def] = splitTop(out.slice(k + 4, end));
     if (seen.includes(name)) throw new Error(`Cycle: ${[...seen, name]}`);
@@ -153,7 +153,7 @@ function resolve(
 
 // color-mix() in srgb, premultiplied alpha, as CSS Color 5 specifies.
 function evalMixes(s: string): string {
-  for (let k; (k = s.lastIndexOf("color-mix(")) !== -1; ) {
+  for (let k; (k = s.lastIndexOf("color-mix(")) !== -1;) {
     const end = closeOf(s, k + 9);
     const [space, ...args] = splitTop(s.slice(k + 10, end));
     if (space !== "in srgb") throw new Error(`Unsupported: ${space}`);

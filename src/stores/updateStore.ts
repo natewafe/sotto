@@ -14,11 +14,7 @@ import {
 // `checkNow`; the Update now button calls `install`.
 
 export type UpdatePhase =
-  | "idle"
-  | "checking"
-  | "available"
-  | "downloading"
-  | "installing";
+  "idle" | "checking" | "available" | "downloading" | "installing";
 
 interface UpdateState {
   phase: UpdatePhase;

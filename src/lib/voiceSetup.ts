@@ -4,11 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 // Written by hand: bindings.ts is regenerated only by a debug build.
 
 export type TakeIssue =
-  | "silent"
-  | "too_short"
-  | "too_quiet"
-  | "clipped"
-  | "wrong_length";
+  "silent" | "too_short" | "too_quiet" | "clipped" | "wrong_length";
 
 export interface Take {
   round: string;
