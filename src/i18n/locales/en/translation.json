@@ -14,6 +14,7 @@
   },
   "sidebar": {
     "general": "General",
+    "voice": "My Voice",
     "models": "Models",
     "advanced": "Advanced",
     "postProcessing": "Post Process",
@@ -744,7 +745,8 @@
       "updateChecks": {
         "label": "Check for Updates",
         "description": "Automatically check for new versions of Handy",
-        "lockedDescription": "Disabled by system configuration (HANDY_DISABLE_UPDATER)"
+        "lockedDescription": "Disabled by system configuration (HANDY_DISABLE_UPDATER)",
+        "lockedDescriptionStudent": "Updates are switched off in this version of Handy"
       },
       "whatsNewPreview": {
         "title": "Preview What's New",
@@ -882,16 +884,6 @@
         "title": "App Data Directory",
         "description": "Location where Handy stores its data"
       },
-      "sourceCode": {
-        "title": "Source Code",
-        "description": "View source code and contribute",
-        "button": "View on GitHub"
-      },
-      "supportDevelopment": {
-        "title": "Support Development",
-        "description": "Help us continue building Handy",
-        "button": "Donate"
-      },
       "acknowledgments": {
         "title": "Acknowledgments",
         "ggml": {
@@ -900,6 +892,34 @@
           "details": "Handy's local speech-to-text is built on transcribe.cpp and ggml. Thanks to the amazing work by Georgi Gerganov and contributors."
         }
       }
+    },
+    "aiCleanup": {
+      "title": "AI cleanup",
+      "label": "AI cleanup",
+      "description": "Tidies what you say before it is typed: takes out \"um\" and \"uh\", fixes punctuation, and follows corrections like \"Tuesday, actually Wednesday\". It runs on this computer, so your words never leave it.",
+      "offNote": "When it is off, your words are typed exactly as you say them.",
+      "downloadNeeded": "AI cleanup needs a one-time download of {{size}}. After that it works without the internet.",
+      "downloadButton": "Download and turn on",
+      "downloading": "Downloading the AI model: {{percent}}%",
+      "cancel": "Cancel",
+      "downloadFailed": "The download stopped. Check the internet connection and try again.",
+      "retry": "Try again",
+      "starting": "Getting ready. The first time can take a few seconds.",
+      "ready": "Ready. Each dictation is tidied on this computer.",
+      "failed": "AI cleanup could not start, so your words are typed as you say them.",
+      "runtimeMissing": "This copy of the app does not include AI cleanup.",
+      "usesService": "AI cleanup is set to an online service on the Post Process page. Choose \"This computer\" there to keep your words on this computer.",
+      "model": {
+        "title": "AI model",
+        "description": "Automatic uses the standard model.",
+        "auto": "Automatic ({{model}})",
+        "openwhispr-text-edit-0.8b": "Standard (812 MB)",
+        "qwen3.5-2b": "Qwen 2B (1.3 GB)",
+        "qwen3.5-0.8b": "Qwen 0.8B (0.5 GB)"
+      },
+      "licence": "The model is OpenWhispr Text Edit 0.8B. It downloads straight from OpenWhispr's page on Hugging Face and is licensed under AGPL-3.0, for non-commercial use.",
+      "licenceLink": "Read the licence",
+      "breakNote": "The first cleanup after a break can take a few seconds while the model wakes up. Your words are still typed."
     }
   },
   "footer": {
@@ -959,7 +979,15 @@
     "filePostProcessFailedTitle": "Transcribed Without Post-Processing",
     "filePostProcessFailed": "Post Process didn't finish, so the transcript was saved as is.",
     "fileTranscriptionFailedTitle": "File Transcription Failed",
-    "transcriptionFailedTitle": "Transcription Failed"
+    "transcriptionFailedTitle": "Transcription Failed",
+    "aiCleanupNotReadyTitle": "AI Cleanup Still Starting",
+    "aiCleanupNotReady": "Your words were typed as you said them. AI cleanup will be ready for the next one.",
+    "aiCleanupTooSlowTitle": "AI Cleanup Too Slow",
+    "aiCleanupTooSlow": "AI cleanup took too long, so your words were typed as you said them.",
+    "aiCleanupSkippedTitle": "AI Cleanup Skipped",
+    "aiCleanupSkipped": "The AI changed too much, so your words were typed as you said them.",
+    "aiCleanupUnavailableTitle": "AI Cleanup Not Working",
+    "aiCleanupUnavailable": "Your words were typed as you said them. Open Settings to check AI cleanup."
   },
   "notices": {
     "errorOne": "{{n}} error",
@@ -996,5 +1024,149 @@
     "learnMore": "How to fix",
     "recorderBlocked": "Can't record shortcuts right now — macOS Secure Input is blocking key events. Resolve the Secure Input warning first.",
     "dismiss": "Dismiss"
+  },
+  "voiceSetup": {
+    "title": "My Voice",
+    "lead": "Read each sentence aloud so the app can learn to tell your voice from other people's. This does not retrain or change anything, and every recording stays on this computer.",
+    "progress": "{{done}} of {{total}} sentences saved",
+    "timeLeft_one": "About {{count}} minute left",
+    "timeLeft_other": "About {{count}} minutes left",
+    "roundCount": "{{done}}/{{total}}",
+    "roundOf": "Round {{number}} of {{count}}",
+    "sentenceOf": "{{round}} · sentence {{index}} of {{count}}",
+    "sentenceLabel": "Sentence {{index}}",
+    "rounds": {
+      "normal": {
+        "name": "Normal voice",
+        "title": "Your normal voice",
+        "body": "Speak the way you do when you dictate: your usual volume, your usual pace, at your usual distance from the computer."
+      },
+      "quiet": {
+        "name": "Quiet voice",
+        "title": "Your quiet voice",
+        "body": "Speak softly, as you would with someone asleep in the next room. Your voice is still on: this is not a whisper yet. Stay at your usual distance from the computer."
+      },
+      "whisper": {
+        "name": "Whisper",
+        "title": "A true whisper",
+        "body": "A true whisper has no voice in it at all, only breath shaped into words.",
+        "tips": {
+          "throat": "Rest a hand on your throat. If you feel a buzz, your voice is still on. Let it go until there is none.",
+          "distance": "Do not lean in. Stay at your usual distance, so the app learns your whisper the way it will really hear it.",
+          "pace": "Take your time. Whispered words come out slower, and that is fine."
+        }
+      }
+    },
+    "startRound": "Start this round",
+    "record": "Record",
+    "done": "Done",
+    "cancel": "Cancel",
+    "tryAgain": "Try again",
+    "keepAnyway": "Keep it anyway",
+    "resume": "Continue where I left off",
+    "hints": {
+      "space": "or press Space",
+      "ready": "Press Space, read the sentence aloud, then press Space again.",
+      "recording": "Press Space when you finish the sentence.",
+      "alreadySaved": "This sentence is saved. Record it again only if you want to replace it."
+    },
+    "state": {
+      "starting": "Opening the microphone…",
+      "recording": "Recording, {{seconds}} s",
+      "checking": "Checking the recording…",
+      "saved": "Saved"
+    },
+    "issues": {
+      "silent": "No sound came from the microphone. Check that the right microphone is chosen under General, then try again.",
+      "too_short": "That was too short. Press Record, read the whole sentence, then press Done.",
+      "too_quiet": "That was hard to hear. Speak a little louder or sit a little closer, then try again.",
+      "too_quiet_whisper": "That whisper was too faint to pick up. Whisper a little more firmly, at your usual distance.",
+      "clipped": "That was too loud for the microphone and the sound distorted. Speak a little softer or sit a little further back.",
+      "wrong_length": "The length does not fit this sentence. Read it once, from the first word to the last."
+    },
+    "errors": {
+      "bad_request": "That sentence is not part of this setup. Pick another one.",
+      "busy": "The microphone is in use by a dictation. Finish it, then try again.",
+      "microphone": "The microphone could not be opened. Check it under General, then try again.",
+      "no_take": "That recording ran too long and was dropped. Try again.",
+      "cancelled": "That recording was cancelled and not saved. Try again.",
+      "storage": "The recording could not be saved to this computer's disk.",
+      "internal": "Something went wrong. Try again."
+    },
+    "finished": {
+      "title": "You're done. All three rounds are saved.",
+      "saved": "{{total}} recordings are saved on this computer for your voice profile.",
+      "savedCapture": "{{total}} recordings are saved on this computer: {{profile}} for your voice profile, the rest as test clips for the build.",
+      "purpose": "What they are for: the voice lock, which will use them to tell your voice from other people's. That part is not built yet, so dictation does not change today. No model was trained and nothing was sent anywhere.",
+      "body": "Pick any numbered sentence above if you want to record it again."
+    },
+    "check": {
+      "label": "Second script",
+      "offer": "One more recording helps: a second script of 20 new sentences in each of the three voices, about 9 minutes. It checks the fixes made from your first recordings on clips nothing was tuned on.",
+      "start": "Record the second script",
+      "resume": "Continue the second script",
+      "done": "The second script is saved too.",
+      "finishedTitle": "You're done. The second script is saved.",
+      "finishedBody": "{{total}} new recordings are saved on this computer. They are only used to check accuracy.",
+      "back": "Show the first script"
+    }
+  },
+  "student": {
+    "welcome": {
+      "title": "Talk instead of typing",
+      "subtitle": "Sotto types what you say, in any app: Docs, Discord, your browser.",
+      "noAccount": "No account, no sign-in.",
+      "private": "Your voice stays on this laptop. Nothing is uploaded.",
+      "offline": "One download now, then it works with no internet.",
+      "modelTitle": "Setting up the Standard speech model",
+      "modelBody": "Sotto will download Standard ({{size}}, English and 24 other European languages). If your laptop turns out to be slow, it will offer a smaller one.",
+      "youSpeak": "You will speak",
+      "otherLanguage": "I speak another language",
+      "unsupported": "Standard does not know {{languages}} well. English and European languages work best.",
+      "needsWifi": "Needs Wi-Fi once. Keep this window open while it downloads.",
+      "setUp": "Set me up"
+    },
+    "download": {
+      "stopped": "The download stopped",
+      "retryHelp": "Check your Wi-Fi, then press Retry. It picks up where it stopped.",
+      "noticeDetail": "Sotto could not download the speech model. Check your Wi-Fi, then press Retry."
+    },
+    "practice": {
+      "title": "Your turn",
+      "hold": "Hold",
+      "readAloud": ", read this out loud, then let go.",
+      "boxLabel": "Your words appear here",
+      "placeholder": "Your words appear here",
+      "waiting": "Click in the box, hold the keys, and read the sentence.",
+      "listening": "Listening…",
+      "typing": "Typing your words…",
+      "worked": "That worked.",
+      "took": "It took {{wait}} for a {{audio}}-second sentence.",
+      "tip": "Tip: tap the key once to keep talking hands-free, tap again to stop.",
+      "recheck": "That one was slow.",
+      "recheckSub": "The first try can be slower while Sotto wakes up ({{wait}} for {{audio}} seconds). Read the sentence once more so we can check properly.",
+      "slowTitle": "This laptop is on the slow side",
+      "slowTook": "That took {{wait}} for a {{audio}}-second sentence. This laptop is on the slow side.",
+      "slowBody": "The Light model is about 4 times faster and a bit less accurate. It is a {{size}} download and English only.",
+      "switchLight": "Switch to Light ({{size}})",
+      "retryLight": "Retry Light download",
+      "lightFailed": "The Light download stopped. Check your Wi-Fi and try again. It picks up where it stopped.",
+      "keep": "Keep Standard",
+      "slowKept": "You are keeping Standard ({{wait}} for {{audio}} seconds). It will work, with a short wait after you let go. You can switch in Settings.",
+      "slowLight": "Still on the slow side ({{wait}} for {{audio}} seconds), but Light is the fastest model Sotto has. It will work, with a short wait after you let go.",
+      "lightReady": "Light is ready. Click in the box and read the sentence once more.",
+      "finish": "Finish",
+      "skip": "Skip",
+      "later": "You can change all of this later in Settings.",
+      "skipHint": "Not sure? Keep Standard. You can switch later in Settings."
+    },
+    "allSet": {
+      "title": "You're all set",
+      "close": "Close",
+      "how": "Click where you type, hold",
+      "howEnd": ", talk, let go.",
+      "where": "Sotto lives by the clock: click the small ^ arrow if you cannot see it.",
+      "autostart": "Start Sotto when I turn on my laptop"
+    }
   }
 }

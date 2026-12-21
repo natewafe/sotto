@@ -1,5 +1,11 @@
-/** Bytes in a megabyte (MiB), as model sizes and download speeds count them. */
-export const BYTES_PER_MB = 1024 * 1024;
+import { isStudentEdition } from "@/lib/edition";
+
+/**
+ * Bytes in a megabyte as model sizes and download speeds are counted. Students
+ * see decimal megabytes (1,000,000 bytes), matching the size on their Welcome
+ * screen and on Hugging Face; the default build keeps MiB.
+ */
+export const BYTES_PER_MB = isStudentEdition ? 1_000_000 : 1024 * 1024;
 
 export const formatModelSize = (sizeMb: number | null | undefined): string => {
   if (!sizeMb || !Number.isFinite(sizeMb) || sizeMb <= 0) {

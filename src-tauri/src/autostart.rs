@@ -19,6 +19,9 @@ use tauri_plugin_autostart::ManagerExt;
 /// startup. This mirrors the pre-existing behavior of ignoring
 /// enable()/disable() results.
 pub fn apply_autostart(app: &AppHandle, enabled: bool) {
+    #[cfg(target_os = "windows")]
+    windows::remove_handy_named_entry();
+
     #[cfg(target_os = "macos")]
     if macos::login_item_api_available() {
         macos::remove_plugin_launch_agent(app);
@@ -38,6 +41,80 @@ pub fn apply_autostart(app: &AppHandle, enabled: bool) {
             enabled,
             e
         );
+    }
+}
+
+/// Whether a Run-key value (the command line autostart wrote) starts a program
+/// that lives in `exe_dir`. Pure, so it can be tested on any platform.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn run_value_points_into(value: &str, exe_dir: &str) -> bool {
+    let norm = |s: &str| s.replace('/', "\\").to_lowercase();
+    let dir = norm(exe_dir);
+    let dir = dir.trim_end_matches('\\');
+    !dir.is_empty() && norm(value).contains(dir)
+}
+
+/// The app used to be called "Handy", and the autostart entry is named after
+/// the app. Now that it is "Sotto" the entry is written under the new name, so
+/// an entry left under the old one would start the app twice at login. This
+/// removes it, but only when it starts a program from this app's own folder,
+/// so a separate, real Handy install keeps its entry.
+#[cfg(target_os = "windows")]
+mod windows {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE};
+    use winreg::RegKey;
+
+    const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    const OLD_NAME: &str = "Handy";
+
+    pub fn remove_handy_named_entry() {
+        let Some(exe_dir) = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_string_lossy().into_owned()))
+        else {
+            return;
+        };
+        let Ok(run) = RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey_with_flags(RUN_KEY, KEY_READ | KEY_SET_VALUE)
+        else {
+            return;
+        };
+        let Ok(value) = run.get_value::<String, _>(OLD_NAME) else {
+            return; // No old entry: the normal case.
+        };
+        if !super::run_value_points_into(&value, &exe_dir) {
+            return;
+        }
+        match run.delete_value(OLD_NAME) {
+            Ok(()) => log::info!("Removed the old \"Handy\" autostart entry"),
+            Err(e) => log::warn!("Could not remove the old \"Handy\" autostart entry: {}", e),
+        }
+    }
+}
+
+#[cfg(test)]
+mod run_value_tests {
+    use super::run_value_points_into;
+
+    #[test]
+    fn matches_a_command_line_in_the_same_folder() {
+        assert!(run_value_points_into(
+            "\"C:\\Apps\\Sotto\\handy.exe\"",
+            "C:\\Apps\\Sotto"
+        ));
+        assert!(run_value_points_into(
+            "C:\\apps\\sotto\\sotto.exe --start-hidden",
+            "C:\\Apps\\Sotto\\"
+        ));
+    }
+
+    #[test]
+    fn leaves_another_install_alone() {
+        assert!(!run_value_points_into(
+            "\"C:\\Program Files\\Handy\\handy.exe\"",
+            "C:\\Apps\\Sotto"
+        ));
+        assert!(!run_value_points_into("anything", ""));
     }
 }
 

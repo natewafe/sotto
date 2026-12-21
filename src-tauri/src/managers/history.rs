@@ -83,6 +83,26 @@ pub struct HistoryEntry {
     pub language_source: Option<LanguageSource>,
 }
 
+/// Recording files to delete: those no entry needs. `entries` is each entry's
+/// recording name and text; `present` is what is in the recordings folder.
+fn recordings_to_sweep(
+    present: &[String],
+    entries: &[(String, String)],
+    keeps_audio: bool,
+) -> Vec<String> {
+    present
+        .iter()
+        .filter(|name| {
+            !entries.iter().any(|(file, text)| {
+                // A recording being written aside ends in ".partial".
+                (file == *name || format!("{file}.partial") == **name)
+                    && crate::edition::recording_should_exist(keeps_audio, text)
+            })
+        })
+        .cloned()
+        .collect()
+}
+
 pub struct HistoryManager {
     app_handle: AppHandle,
     recordings_dir: PathBuf,
@@ -119,11 +139,61 @@ impl HistoryManager {
         // Initialize database and run migrations synchronously
         manager.init_database()?;
 
+        // Student edition: recordings that nothing needs go at startup.
+        manager.sweep_unneeded_recordings();
+
         Ok(manager)
     }
 
+    /// Where audio is not kept (student edition): delete every file in the
+    /// recordings folder that no History entry needs. That covers dictations
+    /// that were cancelled or crashed before they were saved. Entries with no
+    /// text keep their audio, because Re-transcribe needs it.
+    fn sweep_unneeded_recordings(&self) {
+        if crate::edition::keeps_dictation_audio() {
+            return;
+        }
+        let entries = match self.entry_texts() {
+            Ok(entries) => entries,
+            Err(e) => {
+                // Without the list we cannot tell which files are needed.
+                error!("Skipping the recordings sweep: {}", e);
+                return;
+            }
+        };
+        let present: Vec<String> = match fs::read_dir(&self.recordings_dir) {
+            Ok(dir) => dir
+                .filter_map(|f| f.ok())
+                .filter(|f| f.path().is_file())
+                .map(|f| f.file_name().to_string_lossy().into_owned())
+                .collect(),
+            Err(e) => {
+                error!("Skipping the recordings sweep: {}", e);
+                return;
+            }
+        };
+        for name in recordings_to_sweep(&present, &entries, false) {
+            self.remove_audio_file(&name);
+        }
+    }
+
+    /// Every entry's recording name and text.
+    fn entry_texts(&self) -> Result<Vec<(String, String)>> {
+        let conn = self.get_connection()?;
+        let mut stmt =
+            conn.prepare("SELECT file_name, transcription_text FROM transcription_history")?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
     fn init_database(&self) -> Result<()> {
-        info!("Initializing database at {:?}", self.db_path);
+        // Debug, not Info: the path contains the Windows user name, and the
+        // student edition logs at Info.
+        debug!("Initializing database at {:?}", self.db_path);
 
         let mut conn = Connection::open(&self.db_path)?;
 
@@ -306,9 +376,29 @@ impl HistoryManager {
             language_source,
         })?;
 
+        // Where audio is not kept, the caller decides: a finished dictation
+        // drops it (`discard_audio`), a failed one keeps it for Re-transcribe.
         self.cleanup_old_entries()?;
 
         Ok(entry)
+    }
+
+    /// Where audio is not kept (student edition): delete a recording nothing
+    /// can use any more. Does nothing in the default build.
+    pub fn discard_audio(&self, file_name: &str) {
+        if !crate::edition::keeps_dictation_audio() {
+            self.remove_audio_file(file_name);
+        }
+    }
+
+    /// Delete one recording from disk, leaving its history text alone.
+    fn remove_audio_file(&self, file_name: &str) {
+        let path = self.recordings_dir.join(file_name);
+        if let Err(e) = fs::remove_file(&path) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                error!("Failed to remove audio file {}: {}", file_name, e);
+            }
+        }
     }
 
     /// Save the entry for a file whose audio is already at `file_name`.
@@ -734,6 +824,30 @@ impl HistoryManager {
 mod tests {
     use super::*;
     use rusqlite::{params, Connection};
+
+    #[test]
+    fn sweep_deletes_recordings_no_entry_needs() {
+        let present: Vec<String> = ["done.wav", "failed.wav", "orphan.wav", "half.wav.partial"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let entries = vec![
+            ("done.wav".to_string(), "hello there".to_string()),
+            ("failed.wav".to_string(), String::new()),
+        ];
+        // Student edition: only the failed entry's audio survives.
+        assert_eq!(
+            recordings_to_sweep(&present, &entries, false),
+            vec!["done.wav", "orphan.wav", "half.wav.partial"]
+        );
+        // Where audio is kept, finished entries keep theirs too; only files
+        // with no entry at all are listed (the manager never runs the sweep
+        // in the default build).
+        assert_eq!(
+            recordings_to_sweep(&present, &entries, true),
+            vec!["orphan.wav", "half.wav.partial"]
+        );
+    }
 
     fn setup_conn() -> Connection {
         let conn = Connection::open_in_memory().expect("open in-memory db");

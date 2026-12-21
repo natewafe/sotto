@@ -2,6 +2,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { useSettings } from "../../hooks/useSettings";
+import { isStudentEdition } from "@/lib/edition";
 
 interface UpdateChecksToggleProps {
   descriptionMode?: "inline" | "tooltip";
@@ -26,7 +27,11 @@ export const UpdateChecksToggle: React.FC<UpdateChecksToggleProps> = ({
       label={t("settings.debug.updateChecks.label")}
       description={
         updateChecksLocked
-          ? t("settings.debug.updateChecks.lockedDescription")
+          ? t(
+              isStudentEdition
+                ? "settings.debug.updateChecks.lockedDescriptionStudent"
+                : "settings.debug.updateChecks.lockedDescription",
+            )
           : t("settings.debug.updateChecks.description")
       }
       descriptionMode={descriptionMode}

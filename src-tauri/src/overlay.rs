@@ -822,6 +822,10 @@ pub fn update_overlay_enabled_cache(enabled: bool) {
 }
 
 pub fn emit_levels(app_handle: &AppHandle, levels: &[f32]) {
+    // The guided voice recording screen draws its own meter in the main
+    // window; a no-op unless one of its takes is being recorded.
+    crate::voice::capture::on_levels(app_handle, levels);
+
     // Skip emission when the overlay is disabled. The recording_overlay
     // window is created at boot regardless of overlay_style, so without this
     // guard a hidden overlay's WebKit subprocess still

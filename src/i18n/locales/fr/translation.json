@@ -744,7 +744,8 @@
       "updateChecks": {
         "label": "Vérifier les mises à jour",
         "description": "Vérifier automatiquement les nouvelles versions de Handy",
-        "lockedDescription": "Désactivé par la configuration système (HANDY_DISABLE_UPDATER)"
+        "lockedDescription": "Désactivé par la configuration système (HANDY_DISABLE_UPDATER)",
+        "lockedDescriptionStudent": "Updates are switched off in this version of Handy"
       },
       "whatsNewPreview": {
         "title": "Aperçu des nouveautés",
@@ -882,16 +883,6 @@
         "title": "Emplacement des données de l'application",
         "description": "Emplacement où Handy stocke ses données"
       },
-      "sourceCode": {
-        "title": "Code source",
-        "description": "Voir le code source et contribuer",
-        "button": "Voir sur GitHub"
-      },
-      "supportDevelopment": {
-        "title": "Soutenir le développement",
-        "description": "Aidez-nous à continuer à construire Handy",
-        "button": "Faire un don"
-      },
       "acknowledgments": {
         "title": "Remerciements",
         "ggml": {
@@ -900,6 +891,34 @@
           "details": "Handy utilise ggml pour un traitement rapide et local de la parole en texte. Merci au travail incroyable de Georgi Gerganov et des contributeurs."
         }
       }
+    },
+    "aiCleanup": {
+      "title": "AI cleanup",
+      "label": "AI cleanup",
+      "description": "Tidies what you say before it is typed: takes out \"um\" and \"uh\", fixes punctuation, and follows corrections like \"Tuesday, actually Wednesday\". It runs on this computer, so your words never leave it.",
+      "offNote": "When it is off, your words are typed exactly as you say them.",
+      "downloadNeeded": "AI cleanup needs a one-time download of {{size}}. After that it works without the internet.",
+      "downloadButton": "Download and turn on",
+      "downloading": "Downloading the AI model: {{percent}}%",
+      "cancel": "Cancel",
+      "downloadFailed": "The download stopped. Check the internet connection and try again.",
+      "retry": "Try again",
+      "starting": "Getting ready. The first time can take a few seconds.",
+      "ready": "Ready. Each dictation is tidied on this computer.",
+      "failed": "AI cleanup could not start, so your words are typed as you say them.",
+      "runtimeMissing": "This copy of the app does not include AI cleanup.",
+      "usesService": "AI cleanup is set to an online service on the Post Process page. Choose \"This computer\" there to keep your words on this computer.",
+      "model": {
+        "title": "AI model",
+        "description": "Automatic uses the standard model.",
+        "auto": "Automatic ({{model}})",
+        "openwhispr-text-edit-0.8b": "Standard (812 MB)",
+        "qwen3.5-2b": "Qwen 2B (1.3 GB)",
+        "qwen3.5-0.8b": "Qwen 0.8B (0.5 GB)"
+      },
+      "licence": "The model is OpenWhispr Text Edit 0.8B. It downloads straight from OpenWhispr's page on Hugging Face and is licensed under AGPL-3.0, for non-commercial use.",
+      "licenceLink": "Read the licence",
+      "breakNote": "The first cleanup after a break can take a few seconds while the model wakes up. Your words are still typed."
     }
   },
   "footer": {
@@ -959,7 +978,15 @@
     "filePostProcessFailedTitle": "Transcrit sans post-traitement",
     "filePostProcessFailed": "Le post-traitement n'a pas abouti, la transcription a donc été enregistrée telle quelle.",
     "fileTranscriptionFailedTitle": "Échec de la transcription du fichier",
-    "transcriptionFailedTitle": "Échec de la transcription"
+    "transcriptionFailedTitle": "Échec de la transcription",
+    "aiCleanupNotReadyTitle": "AI Cleanup Still Starting",
+    "aiCleanupNotReady": "Your words were typed as you said them. AI cleanup will be ready for the next one.",
+    "aiCleanupTooSlowTitle": "AI Cleanup Too Slow",
+    "aiCleanupTooSlow": "AI cleanup took too long, so your words were typed as you said them.",
+    "aiCleanupSkippedTitle": "AI Cleanup Skipped",
+    "aiCleanupSkipped": "The AI changed too much, so your words were typed as you said them.",
+    "aiCleanupUnavailableTitle": "AI Cleanup Not Working",
+    "aiCleanupUnavailable": "Your words were typed as you said them. Open Settings to check AI cleanup."
   },
   "notices": {
     "errorOne": "{{n}} erreur",
@@ -996,5 +1023,63 @@
     "learnMore": "Comment résoudre ce problème",
     "recorderBlocked": "Impossible d'enregistrer un raccourci pour le moment : Secure Input de macOS bloque les événements clavier. Résolvez d'abord l'avertissement Secure Input.",
     "dismiss": "Ignorer"
+  },
+  "student": {
+    "welcome": {
+      "title": "Talk instead of typing",
+      "subtitle": "Sotto types what you say, in any app: Docs, Discord, your browser.",
+      "noAccount": "No account, no sign-in.",
+      "private": "Your voice stays on this laptop. Nothing is uploaded.",
+      "offline": "One download now, then it works with no internet.",
+      "modelTitle": "Setting up the Standard speech model",
+      "modelBody": "Sotto will download Standard ({{size}}, English and 24 other European languages). If your laptop turns out to be slow, it will offer a smaller one.",
+      "youSpeak": "You will speak",
+      "otherLanguage": "I speak another language",
+      "unsupported": "Standard does not know {{languages}} well. English and European languages work best.",
+      "needsWifi": "Needs Wi-Fi once. Keep this window open while it downloads.",
+      "setUp": "Set me up"
+    },
+    "download": {
+      "stopped": "The download stopped",
+      "retryHelp": "Check your Wi-Fi, then press Retry. It picks up where it stopped.",
+      "noticeDetail": "Sotto could not download the speech model. Check your Wi-Fi, then press Retry."
+    },
+    "practice": {
+      "title": "Your turn",
+      "hold": "Hold",
+      "readAloud": ", read this out loud, then let go.",
+      "boxLabel": "Your words appear here",
+      "placeholder": "Your words appear here",
+      "waiting": "Click in the box, hold the keys, and read the sentence.",
+      "listening": "Listening…",
+      "typing": "Typing your words…",
+      "worked": "That worked.",
+      "took": "It took {{wait}} for a {{audio}}-second sentence.",
+      "tip": "Tip: tap the key once to keep talking hands-free, tap again to stop.",
+      "recheck": "That one was slow.",
+      "recheckSub": "The first try can be slower while Sotto wakes up ({{wait}} for {{audio}} seconds). Read the sentence once more so we can check properly.",
+      "slowTitle": "This laptop is on the slow side",
+      "slowTook": "That took {{wait}} for a {{audio}}-second sentence. This laptop is on the slow side.",
+      "slowBody": "The Light model is about 4 times faster and a bit less accurate. It is a {{size}} download and English only.",
+      "switchLight": "Switch to Light ({{size}})",
+      "retryLight": "Retry Light download",
+      "lightFailed": "The Light download stopped. Check your Wi-Fi and try again. It picks up where it stopped.",
+      "keep": "Keep Standard",
+      "slowKept": "You are keeping Standard ({{wait}} for {{audio}} seconds). It will work, with a short wait after you let go. You can switch in Settings.",
+      "slowLight": "Still on the slow side ({{wait}} for {{audio}} seconds), but Light is the fastest model Sotto has. It will work, with a short wait after you let go.",
+      "lightReady": "Light is ready. Click in the box and read the sentence once more.",
+      "finish": "Finish",
+      "skip": "Skip",
+      "later": "You can change all of this later in Settings.",
+      "skipHint": "Not sure? Keep Standard. You can switch later in Settings."
+    },
+    "allSet": {
+      "title": "You're all set",
+      "close": "Close",
+      "how": "Click where you type, hold",
+      "howEnd": ", talk, let go.",
+      "where": "Sotto lives by the clock: click the small ^ arrow if you cannot see it.",
+      "autostart": "Start Sotto when I turn on my laptop"
+    }
   }
 }

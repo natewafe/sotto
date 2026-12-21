@@ -58,6 +58,22 @@ const NOTICE_DISPLAY: Record<NoticeCode, NoticeDisplay> = {
     title: "errors.filePostProcessFailedTitle",
     explanation: (t) => t("errors.filePostProcessFailed"),
   },
+  AiCleanupNotReady: {
+    title: "errors.aiCleanupNotReadyTitle",
+    explanation: (t) => t("errors.aiCleanupNotReady"),
+  },
+  AiCleanupTooSlow: {
+    title: "errors.aiCleanupTooSlowTitle",
+    explanation: (t) => t("errors.aiCleanupTooSlow"),
+  },
+  AiCleanupSkipped: {
+    title: "errors.aiCleanupSkippedTitle",
+    explanation: (t) => t("errors.aiCleanupSkipped"),
+  },
+  AiCleanupUnavailable: {
+    title: "errors.aiCleanupUnavailableTitle",
+    explanation: (t) => t("errors.aiCleanupUnavailable"),
+  },
 };
 
 export const noticeDisplay = (code: NoticeCode) => NOTICE_DISPLAY[code];

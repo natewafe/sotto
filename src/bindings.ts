@@ -904,6 +904,88 @@ async getClamshellMicrophone() : Promise<Result<string, string>> {
 async isRecording() : Promise<boolean> {
     return await TAURI_INVOKE("is_recording");
 },
+async voiceSetupStatus() : Promise<Result<VoiceSetupStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("voice_setup_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Progress through the second script (new sentences, test clips only).
+ */
+async voiceSetupCheckStatus() : Promise<Result<VoiceSetupStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("voice_setup_check_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Open the microphone and hold it between takes.
+ */
+async voiceSetupBegin() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("voice_setup_begin") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Discard any take in progress and release the microphone.
+ */
+async voiceSetupEnd() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("voice_setup_end") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Returns once audio is arriving from the microphone.
+ */
+async voiceSetupStartTake(round: string, index: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("voice_setup_start_take", { round, index }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stop, check and save the take in progress.
+ */
+async voiceSetupFinishTake() : Promise<Result<Take, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("voice_setup_finish_take") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async voiceSetupCancelTake() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("voice_setup_cancel_take") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Keep a take although one of its checks failed.
+ */
+async voiceSetupAcceptTake(round: string, index: number) : Promise<Result<VoiceSetupStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("voice_setup_accept_take", { round, index }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getMicrophoneChannels(deviceName: string) : Promise<Result<number, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_microphone_channels", { deviceName }) };
@@ -1029,14 +1111,64 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
 }
 },
 /**
- * Checks if the Mac is a laptop by detecting battery presence
- * 
- * This uses pmset to check for battery information.
- * Returns true if a battery is detected (laptop), false otherwise (desktop)
+ * Stub implementation for non-macOS platforms
+ * Always returns false since laptop detection is macOS-specific
  */
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("is_laptop") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getAiCleanupStatus() : Promise<Result<AiCleanupStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_ai_cleanup_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The switch. On means cleanup on this computer: it also selects the local
+ * provider (an online service can still be picked on the Post Process page
+ * of the default build). Off stops llama-server at once.
+ */
+async setAiCleanupEnabled(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_ai_cleanup_enabled", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * `auto` or a model id.
+ */
+async setAiCleanupModel(choice: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_ai_cleanup_model", { choice }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Downloads a model (resumes a partial one). `true` when the file is ready,
+ * `false` when cancelled.
+ */
+async downloadAiCleanupModel(modelId: string) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_ai_cleanup_model", { modelId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelAiCleanupDownload() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("cancel_ai_cleanup_download") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1087,6 +1219,43 @@ transcriptionJob: "transcription-job"
 
 /** user-defined types **/
 
+export type AiCleanupModelInfo = { id: string; size_bytes: number; downloaded: boolean; partial_bytes: number }
+/**
+ * Everything the settings screen shows about AI cleanup.
+ */
+export type AiCleanupStatus = { 
+/**
+ * The switch.
+ */
+enabled: boolean; 
+/**
+ * Cleanup goes to this computer's model (provider `local`).
+ */
+uses_local_model: boolean; 
+/**
+ * This copy of Sotto includes llama-server.
+ */
+runtime_available: boolean; 
+/**
+ * The saved choice: `auto` or a model id.
+ */
+choice: string; 
+/**
+ * What `auto` picks on this computer.
+ */
+recommended_model: string; 
+/**
+ * The model that runs (the choice, or the recommendation for `auto`).
+ */
+active_model: string; models: AiCleanupModelInfo[]; 
+/**
+ * `off`, `starting`, `ready` or `failed`.
+ */
+server: string; server_error: string | null; 
+/**
+ * Model id being downloaded.
+ */
+downloading: string | null }
 /**
  * The container-level `serde(default)` (backed by the `Default` impl below)
  * guarantees every field — including ones added in the future — falls back to
@@ -1132,7 +1301,12 @@ selected_channel?: number | null; clamshell_microphone?: string | null; selected
  * Every language the person dictates in (codes, e.g. ["en", "zh"]),
  * picked during onboarding. Empty until then.
  */
-spoken_languages?: string[]; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; 
+spoken_languages?: string[]; overlay_position?: OverlayPosition; debug_mode?: boolean; log_level?: LogLevel; custom_words?: string[]; model_unload_timeout?: ModelUnloadTimeout; word_correction_threshold?: number; history_limit?: number; recording_retention_period?: RecordingRetentionPeriod; paste_method?: PasteMethod; clipboard_handling?: ClipboardHandling; auto_submit?: boolean; auto_submit_key?: AutoSubmitKey; post_process_enabled?: boolean; post_process_provider_id?: string; post_process_providers?: PostProcessProvider[]; post_process_api_keys?: SecretMap; post_process_models?: Partial<{ [key in string]: string }>; post_process_prompts?: LLMPrompt[]; post_process_selected_prompt_id?: string | null; 
+/**
+ * AI cleanup model on this computer: `auto` (picked by computer
+ * strength) or an id from `managers::llm_server::MODELS`.
+ */
+ai_cleanup_model?: string; ai_cleanup_previous_provider?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; 
 /**
  * Experimental, macOS only: move a Bluetooth headset (AirPods) to this
  * Mac while recording, so its microphone does not return silence while
@@ -1343,7 +1517,23 @@ detail: string | null }
 /**
  * The frontend maps each code to its text in `src/lib/notices.ts`.
  */
-export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedElevated" | "NoMicrophone" | "MicrophoneSilent" | "MicPermissionDenied" | "RecordingFailed" | "ModelLoadFailed" | "NoModelSelected" | "PostProcessFailed" | "FileTranscriptionFailed" | "FilePostProcessFailed"
+export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedElevated" | "NoMicrophone" | "MicrophoneSilent" | "MicPermissionDenied" | "RecordingFailed" | "ModelLoadFailed" | "NoModelSelected" | "PostProcessFailed" | "FileTranscriptionFailed" | "FilePostProcessFailed" | 
+/**
+ * Local AI cleanup was still loading when the dictation ended.
+ */
+"AiCleanupNotReady" | 
+/**
+ * Local AI cleanup did not answer in time.
+ */
+"AiCleanupTooSlow" | 
+/**
+ * Local AI cleanup's answer failed a safety check (detail: which).
+ */
+"AiCleanupSkipped" | 
+/**
+ * Local AI cleanup can't run (detail: why).
+ */
+"AiCleanupUnavailable"
 export type NoticeLevel = 
 /**
  * Nothing came out, or Handy can't do its job.
@@ -1505,6 +1695,37 @@ export type StreamTextEvent = { committed: string; tentative: string }
  * Semantic kind of "working" phase, used to localize the spinner label.
  */
 export type StreamWorkKind = "transcribing" | "polishing"
+export type Take = { round: string; 
+/**
+ * Sentence number, from 1.
+ */
+index: number; text: string; 
+/**
+ * Path of the clip, relative to the setup folder.
+ */
+file: string; 
+/**
+ * "profile" or "test".
+ */
+role: string; duration_s: number; peak: number; 
+/**
+ * Level of the loudest part of the take, dB relative to full scale.
+ */
+loudness_db: number; 
+/**
+ * Level of the quietest part of the take.
+ */
+noise_db: number; issues: TakeIssue[]; accepted: boolean; 
+/**
+ * The person kept it although a check failed.
+ */
+kept_despite_issues: boolean; recorded_at: string; microphone: string }
+export type TakeIssue = 
+/**
+ * The microphone delivered nothing at all.
+ */
+"silent" | "too_short" | "too_quiet" | "clipped" | "wrong_length"
+export type TakePosition = { round: string; index: number }
 /**
  * UI appearance mode. `System` follows the OS `prefers-color-scheme`; `Light`
  * and `Dark` force one of the two palettes Handy already ships.
@@ -1554,6 +1775,19 @@ export type TranscriptionOutcome =
 "failed"
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"
 export type VadBackend = "silero" | "earshot"
+export type VoiceSetupStatus = { rounds: string[]; 
+/**
+ * The sentences this setup asks for, in order.
+ */
+sentences: string[]; profile_sentences: number; 
+/**
+ * Build-time capture: every sentence is asked for and tests are exported.
+ */
+capture_mode: boolean; takes: Take[]; 
+/**
+ * The first sentence with no accepted take; none when all are done.
+ */
+next: TakePosition | null; total: number; done: number; seconds_left: number }
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }
 
 /** tauri-specta globals **/

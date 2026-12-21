@@ -315,7 +315,8 @@ impl TranscriptionJobManager {
             cancelled,
             percent: Cell::new(0),
         };
-        let Some(Transcription { text, language }) = tm.transcribe_in_chunks(samples, &control)?
+        let Some(Transcription { text, language, .. }) =
+            tm.transcribe_in_chunks(samples, &control)?
         else {
             return Ok(JobEnd::Cancelled);
         };
@@ -343,6 +344,9 @@ impl TranscriptionJobManager {
             processed.post_process_prompt,
             language,
         )?;
+        // Where audio is not kept (student edition), the recording was only
+        // here for this retry; the text is saved now.
+        hm.discard_audio(&entry.file_name);
         Ok(JobEnd::Finished {
             post_process_failed,
         })

@@ -1,8 +1,20 @@
 import React from "react";
+import {
+  isSectionAvailable,
+  isStudentEdition,
+  PRODUCT_NAME,
+} from "@/lib/edition";
 import { useTranslation } from "react-i18next";
-import { Cog, FlaskConical, History, Info, Sparkles, Cpu } from "lucide-react";
-import HandyTextLogo from "./icons/HandyTextLogo";
-import HandyHand from "./icons/HandyHand";
+import {
+  Cog,
+  FlaskConical,
+  History,
+  Info,
+  Mic,
+  Sparkles,
+  Cpu,
+} from "lucide-react";
+import BrandMark from "./icons/BrandMark";
 import { useSettings } from "../hooks/useSettings";
 import {
   GeneralSettings,
@@ -12,6 +24,7 @@ import {
   PostProcessingSettings,
   ModelsSettings,
 } from "./settings";
+import { VoiceSetup } from "./voice/VoiceSetup";
 
 export type SidebarSection = keyof typeof SECTIONS_CONFIG;
 
@@ -34,9 +47,16 @@ interface SectionConfig {
 export const SECTIONS_CONFIG = {
   general: {
     labelKey: "sidebar.general",
-    icon: HandyHand,
+    icon: BrandMark,
     component: GeneralSettings,
     enabled: () => true,
+  },
+  voice: {
+    labelKey: "sidebar.voice",
+    icon: Mic,
+    component: VoiceSetup,
+    // Hidden in the student edition: the voice lock is not built yet.
+    enabled: () => isSectionAvailable("voice"),
   },
   history: {
     labelKey: "sidebar.history",
@@ -60,13 +80,16 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.postProcessing",
     icon: Sparkles,
     component: PostProcessingSettings,
-    enabled: (settings) => settings?.post_process_enabled ?? false,
+    // Students: AI cleanup is the one switch on the General page, local only.
+    enabled: (settings) =>
+      !isStudentEdition && (settings?.post_process_enabled ?? false),
   },
   debug: {
     labelKey: "sidebar.debug",
     icon: FlaskConical,
     component: null,
-    enabled: (settings) => settings?.debug_mode ?? false,
+    enabled: (settings) =>
+      isSectionAvailable("debug") && (settings?.debug_mode ?? false),
   },
   about: {
     labelKey: "sidebar.about",
@@ -94,7 +117,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <div className="flex flex-col w-40 h-full border-e border-line items-center px-2">
-      <HandyTextLogo width={120} className="m-4" />
+      <span className="m-4 text-[28px] font-semibold leading-none">
+        {PRODUCT_NAME}
+      </span>
       <div className="flex flex-col w-full items-center gap-1 pt-2 border-t border-line">
         {availableSections.map((section) => {
           const Icon = section.icon;

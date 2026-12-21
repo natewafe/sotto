@@ -8,7 +8,6 @@ import {
   LanguageSearchField,
   useLanguagePicker,
 } from "../../shared/LanguagePicker";
-import HandyTextLogo from "../../icons/HandyTextLogo";
 import { OnboardingShell, ScreenHeader } from "../OnboardingShell";
 import { AppLanguageMenu } from "../AppLanguageMenu";
 import { useOnboardingStore } from "../onboardingStore";
@@ -16,6 +15,7 @@ import { CHINESE_SCRIPTS, isChinese } from "@/lib/utils/languageSuggestions";
 import { CURATED_ASR, isWeakLanguage } from "@/lib/models/catalog";
 import { modelMatchesLanguage } from "@handy-computer/models";
 import { getSupportedLanguage } from "@/i18n";
+import { PRODUCT_NAME } from "@/lib/edition";
 import { languageList } from "@/lib/constants/languages";
 import { useSettings } from "@/hooks/useSettings";
 
@@ -95,7 +95,9 @@ export const Welcome: React.FC<WelcomeProps> = ({ progress, onContinue }) => {
       <div className="flex h-full min-h-0 flex-col items-center px-gutter pt-[6px] pb-[4px] text-center">
         <div className="mb-[10px] inline-flex items-end gap-[8px] leading-none">
           <Mascot size={54} animation={wave ? "wave" : null} />
-          <HandyTextLogo width={112} className="mb-[4px] block" />
+          <span className="mb-[4px] block text-[34px] font-semibold leading-none">
+            {PRODUCT_NAME}
+          </span>
         </div>
         <ScreenHeader
           title={t("onboarding.welcome.title")}

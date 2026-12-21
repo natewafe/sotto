@@ -16,6 +16,7 @@ import "./App.css";
 import SecureInputWarning from "./components/SecureInputWarning";
 import Footer from "./components/footer";
 import { OnboardingFlow } from "./components/onboarding/OnboardingFlow";
+import { StudentOnboardingFlow } from "./components/onboarding/student/StudentOnboardingFlow";
 import ModelMigration from "./components/onboarding/ModelMigration";
 import {
   ReplaceModel,
@@ -29,6 +30,12 @@ import { DebugSettings, ModelsSettings } from "./components/settings";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FileDropOverlay } from "./components/FileDropOverlay";
 import { Sidebar, SidebarSection, SECTIONS_CONFIG } from "./components/Sidebar";
+import { voiceSetup } from "@/lib/voiceSetup";
+import {
+  canAutoOpenVoiceSetup,
+  isSectionAvailable,
+  isStudentEdition,
+} from "@/lib/edition";
 import { WhatsNewGate } from "./components/whats-new";
 import { useSettings } from "./hooks/useSettings";
 import { useSettingsStore } from "./stores/settingsStore";
@@ -68,7 +75,8 @@ const renderSettingsContent = (
   }
 
   const ActiveComponent =
-    SECTIONS_CONFIG[section]?.component || SECTIONS_CONFIG.general.component;
+    (isSectionAvailable(section) && SECTIONS_CONFIG[section]?.component) ||
+    SECTIONS_CONFIG.general.component;
   return <ActiveComponent />;
 };
 
@@ -94,6 +102,8 @@ function App() {
     (state) => state.refreshOutputDevices,
   );
   const hasCompletedPostOnboardingInit = useRef(false);
+  // First-run setup just ended in this session: the voice step comes next.
+  const cameFromOnboarding = useRef(false);
   const settingsScrollRef = useRef<HTMLDivElement>(null);
   // Reset the scroll position whenever the active section changes.
   useLayoutEffect(() => {
@@ -121,11 +131,37 @@ function App() {
       });
       refreshAudioDevices();
       refreshOutputDevices();
+      // Open on the voice recording while it is unfinished: straight after
+      // first-run setup, once it has been started, or in capture mode.
+      // Never in the student edition: the screen is hidden there.
+      if (canAutoOpenVoiceSetup())
+        voiceSetup
+          .status()
+          .then(async (voice) => {
+            if (
+              voice.next &&
+              (cameFromOnboarding.current ||
+                voice.capture_mode ||
+                voice.done > 0)
+            )
+              setCurrentSection("voice");
+            // Capture mode: the second script is still to record.
+            else if (
+              !voice.next &&
+              voice.capture_mode &&
+              (await voiceSetup.checkStatus()).next
+            )
+              setCurrentSection("voice");
+          })
+          .catch(() => {});
     }
   }, [onboardingStep, refreshAudioDevices, refreshOutputDevices]);
 
   // Handle keyboard shortcuts for debug mode toggle
   useEffect(() => {
+    // The student edition has no debug panel: it reaches every setting,
+    // including cloud AI providers and the log files.
+    if (isStudentEdition) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       // Check for Ctrl+Shift+D (Windows/Linux) or Cmd+Shift+D (macOS)
       const isDebugShortcut =
@@ -293,7 +329,16 @@ function App() {
       </>
     );
   } else if (onboardingStep === "flow") {
-    content = <OnboardingFlow onComplete={() => setOnboardingStep("done")} />;
+    // The student edition has its own, shorter first run.
+    const FirstRun = isStudentEdition ? StudentOnboardingFlow : OnboardingFlow;
+    content = (
+      <FirstRun
+        onComplete={() => {
+          cameFromOnboarding.current = true;
+          setOnboardingStep("done");
+        }}
+      />
+    );
   } else if (onboardingStep === "permissions") {
     content = (
       <ReturningPermissions
@@ -321,9 +366,12 @@ function App() {
         dir={direction}
         className="h-screen flex flex-col select-none cursor-default"
       >
-        <ErrorBoundary context="What's New">
-          <WhatsNewGate />
-        </ErrorBoundary>
+        {/* Upstream's release notes point students at upstream's email and GitHub. */}
+        {!isStudentEdition && (
+          <ErrorBoundary context="What's New">
+            <WhatsNewGate />
+          </ErrorBoundary>
+        )}
         {/* Main content area that takes remaining space */}
         <div className="flex-1 flex overflow-hidden">
           <Sidebar

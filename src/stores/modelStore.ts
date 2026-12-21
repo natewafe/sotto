@@ -5,6 +5,12 @@ import { listen } from "@tauri-apps/api/event";
 import { commands, type ModelInfo } from "@/bindings";
 import i18n from "@/i18n";
 import { notify, useNoticeStore } from "@/stores/noticeStore";
+import { isStudentEdition } from "@/lib/edition";
+import { repoIdOf } from "@/lib/models/retired";
+import {
+  filterModelsForEdition,
+  presentModelForEdition,
+} from "@/lib/studentModels";
 
 const downloadNoticeKey = (modelId: string) => `model-download:${modelId}`;
 
@@ -72,13 +78,22 @@ export const useModelStore = create<ModelsStore>()(
       try {
         const result = await commands.getAvailableModels();
         if (result.status === "ok") {
-          set({ models: result.data, error: null });
+          // Student edition: only Standard and Light exist. This one cut feeds
+          // first-run setup, the Models page and the footer's model menu.
+          const data = filterModelsForEdition(
+            result.data,
+            repoIdOf,
+            isStudentEdition,
+          ).map((m) =>
+            presentModelForEdition(m, repoIdOf(m), isStudentEdition),
+          );
+          set({ models: data, error: null });
 
           // Sync downloading state from backend
           set(
             produce((state) => {
               const backendDownloading: Record<string, true> = {};
-              result.data
+              data
                 .filter((m) => m.is_downloading)
                 .forEach((m) => {
                   backendDownloading[m.id] = true;
@@ -294,9 +309,13 @@ export const useModelStore = create<ModelsStore>()(
               state.error = error;
             }),
           );
+          // Students get plain words, not a Rust error with a web address.
+          if (isStudentEdition) console.warn("Model download failed:", error);
           notify({
             title: i18n.t("errors.modelDownloadFailed"),
-            detail: error,
+            detail: isStudentEdition
+              ? i18n.t("student.download.noticeDetail")
+              : error,
             key: downloadNoticeKey(modelId),
           });
         },

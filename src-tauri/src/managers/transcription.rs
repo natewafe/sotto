@@ -808,6 +808,13 @@ impl TranscriptionManager {
         Arc::clone(&self.router)
     }
 
+    /// Whether no stream worker is alive, so [`Self::start_stream`] would
+    /// start one instead of returning early. The test harness waits for this
+    /// between repeated runs.
+    pub(crate) fn stream_worker_idle(&self) -> bool {
+        !self.router.is_open() && self.active_stream_worker.load(Ordering::Acquire) == 0
+    }
+
     /// Begin a recording's live decode on the held engine's session. Audio
     /// frames pushed via [`StreamRouter::feed`] (captured directly by the
     /// audio recorder) are streamed, with preview text emitted to the overlay
@@ -1012,6 +1019,7 @@ impl TranscriptionManager {
             self.maybe_unload_immediately("empty audio");
             return Ok(Transcription {
                 text: String::new(),
+                raw_text: String::new(),
                 language: None,
             });
         }
@@ -1024,6 +1032,7 @@ impl TranscriptionManager {
         let language = outcome
             .setup
             .spoken_language(outcome.model_detected_language.as_deref());
+        let raw_text = outcome.text.clone();
         let final_result = finish_text(outcome, &settings);
 
         let translation_note = if settings.translate_to_english {
@@ -1055,6 +1064,7 @@ impl TranscriptionManager {
 
         Ok(Transcription {
             text: final_result,
+            raw_text,
             language: Some(language),
         })
     }
@@ -1244,6 +1254,9 @@ struct BatchContext {
 /// A finished transcription.
 pub struct Transcription {
     pub text: String,
+    /// What the speech model produced, before any text rule (custom words,
+    /// filler removal, normalization). Empty for background file jobs.
+    pub raw_text: String,
     /// The language it ran in and how that was chosen; `None` when there was
     /// no audio to run.
     pub language: Option<LanguageDecision>,

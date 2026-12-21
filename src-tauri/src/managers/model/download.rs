@@ -213,6 +213,36 @@ impl ModelManager {
         .await
     }
 
+    /// The resumable downloader below for a file outside the speech catalog
+    /// (the local AI cleanup model): same resume, stall, size and SHA-256
+    /// checks. Reports `(downloaded, total)`; returns `false` when cancelled
+    /// (the partial file is kept for the next try).
+    pub(crate) async fn download_file(
+        label: &str,
+        url: &str,
+        partial_path: &Path,
+        expected_size: u64,
+        expected_sha256: &str,
+        cancel_token: &CancellationToken,
+        on_progress: &(dyn Fn(u64, u64) + Send + Sync),
+    ) -> Result<bool> {
+        let outcome = Self::download_http_resumable_with_events(
+            label,
+            url,
+            partial_path,
+            Some(expected_size),
+            Some(expected_sha256),
+            cancel_token,
+            &|event| {
+                if let HttpDownloadEvent::Progress(p) = event {
+                    on_progress(p.downloaded, p.total);
+                }
+            },
+        )
+        .await?;
+        Ok(matches!(outcome, HttpDownloadOutcome::Completed))
+    }
+
     /// The one resumable HTTP downloader, shared by the mirror fallback and
     /// URL-sourced models: fetch `url` into `partial_path`, resuming what's
     /// already there, and leave verified bytes in `partial_path` on success —

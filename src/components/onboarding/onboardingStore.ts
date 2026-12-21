@@ -23,6 +23,19 @@ export const STEP_ORDER: OnboardingStep[] = [
   "done",
 ];
 
+/**
+ * The student edition's flow: Welcome, (Permissions only if the microphone is
+ * blocked), Learn the key while the model downloads, Practice. No Model screen:
+ * the app picks Standard itself. Every name is also in STEP_ORDER, so saved
+ * progress from either edition still loads.
+ */
+export const STUDENT_STEP_ORDER: OnboardingStep[] = [
+  "welcome",
+  "permissions",
+  "demo",
+  "try",
+];
+
 /** What the flow remembers between screens, and across a relaunch. */
 interface Persisted {
   step: OnboardingStep;

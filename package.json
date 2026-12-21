@@ -1,11 +1,12 @@
 {
-  "name": "handy-app",
+  "name": "sotto-app",
   "private": true,
   "version": "0.10.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:student": "tsc && vite build --outDir dist-student --emptyOutDir",
     "preview": "vite preview",
     "tauri": "tauri",
     "lint": "eslint src",
@@ -15,16 +16,21 @@
     "format:frontend": "prettier --write .",
     "format:backend": "cd src-tauri && cargo fmt",
     "test:keyboard": "bun src/lib/utils/keyboard.test.ts",
+    "test:edition": "bun src/lib/edition.test.ts",
+    "test:student": "bun src/lib/studentModels.test.ts && bun src/components/onboarding/student/practiceJudge.test.ts",
+    "test:about": "bun src/components/settings/about/studentAbout.test.ts",
+    "test:portable": "bun src/components/update-checker/portableInstaller.test.ts",
+    "test:history": "bun src/components/settings/history/historyText.test.ts && bun src/components/settings/history/clipboard.test.ts",
     "test:playwright": "playwright test",
     "test:playwright:ui": "playwright test --ui",
+    "test:ai-cleanup": "bun src/lib/aiCleanup.test.ts",
     "check:translations": "bun scripts/check-translations.ts",
     "check:color-fallbacks": "bun scripts/check-color-fallbacks.ts",
     "check:model-languages": "bun scripts/check-model-language-coverage.ts",
     "sync:catalog": "bun scripts/sync-catalog.ts",
     "check:catalog": "bun scripts/sync-catalog.ts --check",
     "build:cjk-font": "bun scripts/build-cjk-font.ts",
-    "check:cjk-font": "bun scripts/build-cjk-font.ts --check",
-    "postinstall": "bun scripts/check-nix-deps.ts"
+    "check:cjk-font": "bun scripts/build-cjk-font.ts --check"
   },
   "dependencies": {
     "@handy-computer/models": "0.5.0",

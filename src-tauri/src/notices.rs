@@ -51,6 +51,14 @@ pub enum NoticeCode {
     PostProcessFailed,
     FileTranscriptionFailed,
     FilePostProcessFailed,
+    /// Local AI cleanup was still loading when the dictation ended.
+    AiCleanupNotReady,
+    /// Local AI cleanup did not answer in time.
+    AiCleanupTooSlow,
+    /// Local AI cleanup's answer failed a safety check (detail: which).
+    AiCleanupSkipped,
+    /// Local AI cleanup can't run (detail: why).
+    AiCleanupUnavailable,
 }
 
 impl NoticeCode {
@@ -66,7 +74,12 @@ impl NoticeCode {
             | Self::ModelLoadFailed
             | Self::NoModelSelected
             | Self::FileTranscriptionFailed => NoticeLevel::Error,
-            Self::PostProcessFailed | Self::FilePostProcessFailed => NoticeLevel::Warning,
+            Self::PostProcessFailed
+            | Self::FilePostProcessFailed
+            | Self::AiCleanupNotReady
+            | Self::AiCleanupTooSlow
+            | Self::AiCleanupSkipped
+            | Self::AiCleanupUnavailable => NoticeLevel::Warning,
         }
     }
 
@@ -85,6 +98,10 @@ impl NoticeCode {
             Self::PostProcessFailed => &strings.post_process_failed_title,
             Self::FileTranscriptionFailed => &strings.file_transcription_failed_title,
             Self::FilePostProcessFailed => &strings.file_post_process_failed_title,
+            Self::AiCleanupNotReady => &strings.ai_cleanup_not_ready_title,
+            Self::AiCleanupTooSlow => &strings.ai_cleanup_too_slow_title,
+            Self::AiCleanupSkipped => &strings.ai_cleanup_skipped_title,
+            Self::AiCleanupUnavailable => &strings.ai_cleanup_unavailable_title,
         }
     }
 }

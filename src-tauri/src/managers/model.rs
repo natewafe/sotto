@@ -1484,11 +1484,16 @@ impl ModelManager {
         // If no model is selected, pick the first downloaded one using the same
         // ranked order the UI receives.
         if settings.selected_model.is_empty() {
-            if let Some(available_model) = self
-                .get_available_models()
-                .into_iter()
-                .find(|model| model.is_downloaded)
-            {
+            if let Some(available_model) = self.get_available_models().into_iter().find(|model| {
+                model.is_downloaded
+                    && crate::edition::model_repo_allowed(
+                        crate::edition::is_student_edition(),
+                        match &model.source {
+                            ModelSource::HuggingFace { repo_id, .. } => Some(repo_id.as_str()),
+                            _ => None,
+                        },
+                    )
+            }) {
                 info!(
                     "Auto-selecting model: {} ({})",
                     available_model.id, available_model.name

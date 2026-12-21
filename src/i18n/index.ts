@@ -3,6 +3,7 @@ import { initReactI18next } from "react-i18next";
 import { locale } from "@tauri-apps/plugin-os";
 import { LANGUAGE_METADATA } from "./languages";
 import { commands } from "@/bindings";
+import { PRODUCT_NAME } from "@/lib/edition";
 import {
   getLanguageDirection,
   updateDocumentDirection,
@@ -85,19 +86,33 @@ export const getSupportedLanguage = (
   return supported ? supported.code : null;
 };
 
+// Every translated string says "Sotto" where the source text says "Handy"
+// (Handy's name may not be used by forks). One rule here keeps all locale files
+// identical to upstream, so later upstream merges stay easy. A string that
+// must keep the upstream name passes `postProcess: []` to opt out.
+const brandPostProcessor = {
+  type: "postProcessor" as const,
+  name: "brand",
+  process: (value: string) => value.replace(/\bHandy\b/g, PRODUCT_NAME),
+};
+
 // Initialize i18n with English as default
 // Language will be synced from settings after init
-i18n.use(initReactI18next).init({
-  resources,
-  lng: "en",
-  fallbackLng: "en",
-  interpolation: {
-    escapeValue: false, // React already escapes values
-  },
-  react: {
-    useSuspense: false, // Disable suspense for SSR compatibility
-  },
-});
+i18n
+  .use(initReactI18next)
+  .use(brandPostProcessor)
+  .init({
+    postProcess: ["brand"],
+    resources,
+    lng: "en",
+    fallbackLng: "en",
+    interpolation: {
+      escapeValue: false, // React already escapes values
+    },
+    react: {
+      useSuspense: false, // Disable suspense for SSR compatibility
+    },
+  });
 
 // Sync language from app settings
 export const syncLanguageFromSettings = async () => {

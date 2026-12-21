@@ -9,12 +9,19 @@ mod chinese_script;
 pub mod cli;
 mod clipboard;
 mod commands;
+mod edition;
+// build.rs's student-build guard, compiled here so `cargo test` checks it.
+#[cfg(test)]
+#[path = "../build_edition.rs"]
+mod build_edition_guard;
 pub mod engine_supervisor;
+mod harness;
 mod helpers;
 mod input;
 mod language_detection;
 mod languages;
 mod llm_client;
+mod local_cleanup;
 mod managers;
 mod memory;
 mod notices;
@@ -33,6 +40,7 @@ mod transcription_hook;
 mod tray;
 mod tray_i18n;
 mod utils;
+mod voice;
 pub mod webkit_renderer;
 
 pub use cli::CliArgs;
@@ -221,6 +229,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(history_manager.clone());
     app_handle.manage(tray::TrayState::new());
     app_handle.manage(TranscriptionJobManager::new(app_handle));
+    // Starts nothing: llama-server runs only while AI cleanup is on and in use.
+    app_handle.manage(managers::llm_server::LlmServerManager::new(app_handle));
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -534,6 +544,11 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
         }
     }
 
+    // Sotto test harness: the whole dictation pipeline, not just the model.
+    if args.dictate_file.is_some() {
+        return crate::harness::run(app, args);
+    }
+
     let Some(wav) = args.transcribe_file.clone() else {
         return 0;
     };
@@ -804,6 +819,14 @@ pub fn run(cli_args: CliArgs) {
             commands::audio::set_clamshell_microphone,
             commands::audio::get_clamshell_microphone,
             commands::audio::is_recording,
+            commands::voice::voice_setup_status,
+            commands::voice::voice_setup_check_status,
+            commands::voice::voice_setup_begin,
+            commands::voice::voice_setup_end,
+            commands::voice::voice_setup_start_take,
+            commands::voice::voice_setup_finish_take,
+            commands::voice::voice_setup_cancel_take,
+            commands::voice::voice_setup_accept_take,
             commands::audio::get_microphone_channels,
             commands::audio::set_selected_channel,
             commands::audio::change_airpods_mode_setting,
@@ -821,6 +844,11 @@ pub fn run(cli_args: CliArgs) {
             commands::history::update_history_limit,
             commands::history::update_recording_retention_period,
             helpers::clamshell::is_laptop,
+            commands::ai_cleanup::get_ai_cleanup_status,
+            commands::ai_cleanup::set_ai_cleanup_enabled,
+            commands::ai_cleanup::set_ai_cleanup_model,
+            commands::ai_cleanup::download_ai_cleanup_model,
+            commands::ai_cleanup::cancel_ai_cleanup_download,
             notices::get_active_notices,
             notices::dismiss_notice,
             notices::dismiss_overlay_notice,
@@ -847,8 +875,10 @@ pub fn run(cli_args: CliArgs) {
 
     // The headless path must run as its own instance (see the single-instance
     // note below), not forward to an already-running app.
-    let headless_mode =
-        cli_args.transcribe_file.is_some() || cli_args.list_devices || cli_args.list_models;
+    let headless_mode = cli_args.transcribe_file.is_some()
+        || cli_args.dictate_file.is_some()
+        || cli_args.list_devices
+        || cli_args.list_models;
 
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default()
@@ -995,6 +1025,8 @@ pub fn run(cli_args: CliArgs) {
                 managers::transcription::report_compute_devices(&transcription_manager);
                 app_handle.manage(model_manager);
                 app_handle.manage(transcription_manager);
+                // --dictate-file --post-process measures local AI cleanup too.
+                app_handle.manage(managers::llm_server::LlmServerManager::new(&app_handle));
 
                 let handle = app_handle.clone();
                 let args = cli_args.clone();
@@ -1020,7 +1052,7 @@ pub fn run(cli_args: CliArgs) {
             // for portable mode (redirects WebView2 cache to portable Data dir)
             let mut win_builder =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
-                    .title("Handy")
+                    .title(edition::product_name())
                     .inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
                     .min_inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
                     .resizable(true)
@@ -1214,6 +1246,13 @@ pub fn run(cli_args: CliArgs) {
                 tray::recreate_tray_icon(app);
             }
             show_main_window(app);
+        }
+        // llama-server would also die with this process (job object), but
+        // stopping it here lets it exit cleanly.
+        tauri::RunEvent::Exit => {
+            if let Some(llm) = app.try_state::<Arc<managers::llm_server::LlmServerManager>>() {
+                llm.stop();
+            }
         }
         // No transcription teardown on exit: transcribe.cpp runs only in the
         // worker process, which exits by itself as soon as this process's end

@@ -311,7 +311,7 @@ pub fn resume_all_shortcuts(app: &AppHandle) {
         if id == "cancel" {
             continue;
         }
-        if id == "transcribe_with_post_process" && !settings.post_process_enabled {
+        if id == "transcribe_with_post_process" && !settings.second_cleanup_key_live() {
             continue;
         }
         if let Err(e) = register_shortcut(app, binding.clone()) {
@@ -507,7 +507,7 @@ fn register_all_shortcuts_for_implementation(
         }
 
         // Skip post-processing shortcut when the feature is disabled
-        if id == "transcribe_with_post_process" && !current_settings.post_process_enabled {
+        if id == "transcribe_with_post_process" && !current_settings.second_cleanup_key_live() {
             continue;
         }
 
@@ -848,9 +848,11 @@ pub fn change_autostart_setting(app: AppHandle, enabled: bool) -> Result<(), Str
 #[specta::specta]
 pub fn change_update_checks_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     if settings::update_checks_forced_disabled() {
-        return Err(
-            "Update checks are disabled by system configuration (HANDY_DISABLE_UPDATER)".into(),
-        );
+        return Err(if crate::edition::is_student_edition() {
+            "Update checks are switched off in this version".into()
+        } else {
+            "Update checks are disabled by system configuration (HANDY_DISABLE_UPDATER)".into()
+        });
     }
 
     let mut settings = settings::get_settings(&app);
@@ -1118,7 +1120,7 @@ pub fn change_post_process_enabled_setting(app: AppHandle, enabled: bool) -> Res
         .get("transcribe_with_post_process")
         .cloned()
     {
-        if enabled {
+        if settings.second_cleanup_key_live() {
             let _ = register_shortcut(&app, binding);
         } else {
             let _ = unregister_shortcut(&app, binding);
@@ -1126,7 +1128,17 @@ pub fn change_post_process_enabled_setting(app: AppHandle, enabled: bool) -> Res
     }
 
     crate::secure_input::reconcile_fallback(&app);
+    // Off means off: stop the local AI cleanup server and free its memory.
+    stop_local_cleanup_if_unused(&app);
     Ok(())
+}
+
+fn stop_local_cleanup_if_unused(app: &AppHandle) {
+    if let Some(llm) =
+        app.try_state::<std::sync::Arc<crate::managers::llm_server::LlmServerManager>>()
+    {
+        llm.reconcile();
+    }
 }
 
 #[tauri::command]
@@ -1241,6 +1253,7 @@ pub fn set_post_process_provider(app: AppHandle, provider_id: String) -> Result<
     validate_provider_exists(&settings, &provider_id)?;
     settings.post_process_provider_id = provider_id;
     settings::write_settings(&app, settings);
+    stop_local_cleanup_if_unused(&app);
     Ok(())
 }
 

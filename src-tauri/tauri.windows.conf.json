@@ -2,7 +2,9 @@
   "bundle": {
     "resources": {
       "resources": "resources",
-      "transcribe-libs": "."
+      "transcribe-libs": ".",
+      "student/THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt",
+      "../LICENSE": "LICENSE.txt"
     }
   }
 }

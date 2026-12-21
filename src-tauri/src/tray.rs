@@ -208,6 +208,14 @@ fn windows_taskbar_theme() -> Option<AppTheme> {
     })
 }
 
+/// A tray icon file: Sotto's own set, made by `scripts/gen-sotto-icons.py`.
+/// (Handy's icons are not shipped: its logo may not be used by forks.)
+macro_rules! tray_icon {
+    ($file:literal) => {
+        concat!("resources/student/", $file)
+    };
+}
+
 /// Gets the appropriate icon path for the given theme and state.
 ///
 /// `badge` marks the idle icon while something needs attention (a notice, or
@@ -216,24 +224,24 @@ fn windows_taskbar_theme() -> Option<AppTheme> {
 pub fn get_icon_path(theme: AppTheme, state: TrayIconState, badge: bool) -> &'static str {
     if badge && state == TrayIconState::Idle {
         return match theme {
-            AppTheme::Dark => "resources/tray_idle_warning.png",
-            AppTheme::Light => "resources/tray_idle_warning_dark.png",
-            AppTheme::Colored => "resources/handy_warning.png",
+            AppTheme::Dark => tray_icon!("tray_idle_warning.png"),
+            AppTheme::Light => tray_icon!("tray_idle_warning_dark.png"),
+            AppTheme::Colored => tray_icon!("handy_warning.png"),
         };
     }
     match (theme, state) {
         // Dark theme uses light icons
-        (AppTheme::Dark, TrayIconState::Idle) => "resources/tray_idle.png",
-        (AppTheme::Dark, TrayIconState::Recording) => "resources/tray_recording.png",
-        (AppTheme::Dark, TrayIconState::Transcribing) => "resources/tray_transcribing.png",
+        (AppTheme::Dark, TrayIconState::Idle) => tray_icon!("tray_idle.png"),
+        (AppTheme::Dark, TrayIconState::Recording) => tray_icon!("tray_recording.png"),
+        (AppTheme::Dark, TrayIconState::Transcribing) => tray_icon!("tray_transcribing.png"),
         // Light theme uses dark icons
-        (AppTheme::Light, TrayIconState::Idle) => "resources/tray_idle_dark.png",
-        (AppTheme::Light, TrayIconState::Recording) => "resources/tray_recording_dark.png",
-        (AppTheme::Light, TrayIconState::Transcribing) => "resources/tray_transcribing_dark.png",
+        (AppTheme::Light, TrayIconState::Idle) => tray_icon!("tray_idle_dark.png"),
+        (AppTheme::Light, TrayIconState::Recording) => tray_icon!("tray_recording_dark.png"),
+        (AppTheme::Light, TrayIconState::Transcribing) => tray_icon!("tray_transcribing_dark.png"),
         // Colored theme uses pink icons (for Linux)
-        (AppTheme::Colored, TrayIconState::Idle) => "resources/handy.png",
-        (AppTheme::Colored, TrayIconState::Recording) => "resources/recording.png",
-        (AppTheme::Colored, TrayIconState::Transcribing) => "resources/transcribing.png",
+        (AppTheme::Colored, TrayIconState::Idle) => tray_icon!("handy.png"),
+        (AppTheme::Colored, TrayIconState::Recording) => tray_icon!("recording.png"),
+        (AppTheme::Colored, TrayIconState::Transcribing) => tray_icon!("transcribing.png"),
     }
 }
 
@@ -616,9 +624,17 @@ pub fn tray_tooltip() -> String {
 
 fn version_label() -> String {
     if cfg!(debug_assertions) {
-        format!("Handy v{} (Dev)", env!("CARGO_PKG_VERSION"))
+        format!(
+            "{} v{} (Dev)",
+            crate::edition::product_name(),
+            env!("CARGO_PKG_VERSION")
+        )
     } else {
-        format!("Handy v{}", env!("CARGO_PKG_VERSION"))
+        format!(
+            "{} v{}",
+            crate::edition::product_name(),
+            env!("CARGO_PKG_VERSION")
+        )
     }
 }
 

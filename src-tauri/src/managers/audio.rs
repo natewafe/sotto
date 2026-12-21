@@ -472,7 +472,21 @@ pub fn create_smoothed_detector(
     ))
 }
 
-fn create_capture_vad(
+/// A capture shorter than a second is padded with silence to 1.25 s before
+/// it is transcribed. One function, so the microphone path and the test
+/// harness cannot drift apart.
+pub(crate) fn pad_short_recording(samples: Vec<f32>) -> Vec<f32> {
+    let s_len = samples.len();
+    if s_len < WHISPER_SAMPLE_RATE && s_len > 0 {
+        let mut padded = samples;
+        padded.resize(WHISPER_SAMPLE_RATE * 5 / 4, 0.0);
+        padded
+    } else {
+        samples
+    }
+}
+
+pub(crate) fn create_capture_vad(
     backend: VadBackend,
     app_handle: &tauri::AppHandle,
 ) -> Result<CaptureVad, anyhow::Error> {
@@ -1402,16 +1416,7 @@ impl AudioRecordingManager {
                     return None;
                 }
 
-                // Pad if very short
-                let s_len = samples.len();
-                // debug!("Got {} samples", s_len);
-                if s_len < WHISPER_SAMPLE_RATE && s_len > 0 {
-                    let mut padded = samples;
-                    padded.resize(WHISPER_SAMPLE_RATE * 5 / 4, 0.0);
-                    Some(padded)
-                } else {
-                    Some(samples)
-                }
+                Some(pad_short_recording(samples))
             }
             _ => None,
         }

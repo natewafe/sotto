@@ -1,4 +1,27 @@
+#[path = "build_edition.rs"]
+mod build_edition;
+
+/// Turns the student edition on for the Rust code as `cfg(student_edition)`.
+fn configure_edition() {
+    use build_edition::{student_build_problem, student_flag_is_on};
+    println!("cargo:rustc-check-cfg=cfg(student_edition)");
+    println!("cargo:rerun-if-env-changed=SOTTO_STUDENT_EDITION");
+    println!("cargo:rerun-if-env-changed=SOTTO_TEST_BUILD");
+    println!("cargo:rerun-if-env-changed=TAURI_CONFIG");
+    let flag = std::env::var("SOTTO_STUDENT_EDITION").ok();
+    let config = std::env::var("TAURI_CONFIG").ok();
+    let test_build = student_flag_is_on(std::env::var("SOTTO_TEST_BUILD").ok().as_deref());
+    if let Some(problem) = student_build_problem(flag.as_deref(), config.as_deref(), test_build) {
+        panic!("{problem}");
+    }
+    if student_flag_is_on(flag.as_deref()) {
+        println!("cargo:rustc-cfg=student_edition");
+    }
+}
+
 fn main() {
+    configure_edition();
+
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     build_apple_intelligence_bridge();
 
@@ -8,7 +31,7 @@ fn main() {
     // backend modules (the `dynamic-backends` posture in Cargo.toml). Bake an
     // $ORIGIN-relative rpath into the `handy` binary so it finds libtranscribe
     // next to it in the package — deb/rpm install into the app-private
-    // `/usr/lib/Handy` (the dir tauri already uses for resources; keeps
+    // `/usr/lib/Sotto` (the dir tauri already uses for resources; keeps
     // Handy's libs out of the ldconfig-scanned `/usr/lib`, issue #1639) while
     // the AppImage keeps them in `usr/lib` (linuxdeploy's layout), hence both
     // entries. transcribe's
@@ -16,7 +39,7 @@ fn main() {
     // (Windows resolves DLLs from the exe directory, so it needs no rpath;
     // macOS links transcribe-cpp statically via the `metal` feature.)
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib/Handy:$ORIGIN/../lib");
+        println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/../lib/Sotto:$ORIGIN/../lib");
     }
 
     // CPAL (handy-recorder's and rodio's) links two CoreAudio functions that
@@ -146,7 +169,7 @@ fn stage_vc_runtime_dlls() {
 /// ggml modules) may be the same dir — the `BTreeSet` below dedups them.
 ///
 /// Where the staged dir lands: Windows bundles it beside `handy.exe` (DLLs resolve
-/// from the exe dir); Linux deb/rpm map it into the app-private `/usr/lib/Handy`
+/// from the exe dir); Linux deb/rpm map it into the app-private `/usr/lib/Sotto`
 /// and the AppImage into `usr/lib`, both on the binary's rpath.
 fn stage_transcribe_runtime_libs() {
     use std::collections::BTreeSet;

@@ -2,7 +2,7 @@ use clap::Parser;
 use std::path::PathBuf;
 
 #[derive(Parser, Debug, Clone, Default)]
-#[command(name = "handy", about = "Handy - Speech to Text")]
+#[command(name = "sotto", about = "Sotto - Speech to Text")]
 pub struct CliArgs {
     /// Start with the main window hidden
     #[arg(long)]
@@ -64,4 +64,22 @@ pub struct CliArgs {
     /// Emit --transcribe-file results as JSON.
     #[arg(long)]
     pub json: bool,
+
+    /// Sotto test harness: run this audio file (any supported format)
+    /// headlessly through the same stages a dictation uses (capture sink and
+    /// voice activity detection, transcription, text cleanup, hook) and print
+    /// the raw transcript, the final text and the time spent in each stage.
+    /// Honors --model, --device-index, --repeat and --json.
+    #[arg(long, value_name = "AUDIO")]
+    pub dictate_file: Option<PathBuf>,
+
+    /// With --dictate-file: run as the "transcribe with post-processing"
+    /// shortcut would.
+    #[arg(long)]
+    pub post_process: bool,
+
+    /// With --dictate-file: feed the audio at speaking speed, as a
+    /// microphone would, instead of as fast as possible.
+    #[arg(long)]
+    pub realtime: bool,
 }

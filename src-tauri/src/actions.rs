@@ -4,6 +4,7 @@ use crate::audio_feedback::{play_feedback_sound, play_feedback_sound_blocking, S
 use crate::audio_toolkit::VadPolicy;
 use crate::managers::audio::{recording_notice_code, AudioRecordingManager};
 use crate::managers::history::HistoryManager;
+use crate::managers::llm_server::{self, CleanupError, LlmServerManager, LOCAL_PROVIDER_ID};
 use crate::managers::model::ModelManager;
 use crate::managers::transcription::policy::{live_decode, LiveDecode, ModelTraits};
 use crate::managers::transcription::StreamWorkKind;
@@ -27,6 +28,39 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
+
+/// Where audio is not kept (student edition): deletes a dictation's recording
+/// on every way out of the transcription task (cancel, a failed save, a failed
+/// check) unless `keep` was called. Only a failed transcription that has a
+/// History entry keeps its audio, so Re-transcribe can work. Does nothing in
+/// the default build.
+struct RecordingGuard {
+    history: Arc<HistoryManager>,
+    file_name: String,
+    keep: bool,
+}
+
+impl RecordingGuard {
+    fn new(history: Arc<HistoryManager>, file_name: String) -> Self {
+        Self {
+            history,
+            file_name,
+            keep: false,
+        }
+    }
+
+    fn keep(&mut self) {
+        self.keep = true;
+    }
+}
+
+impl Drop for RecordingGuard {
+    fn drop(&mut self) {
+        if !self.keep {
+            self.history.discard_audio(&self.file_name);
+        }
+    }
+}
 
 /// How a dictation ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -410,8 +444,18 @@ async fn post_process_transcription(
         }
     }
 
-    // Legacy mode: Replace ${output} variable in the prompt with the actual text
-    let processed_prompt = prompt.replace("${output}", transcription);
+    // Legacy mode: Replace ${output} variable in the prompt with the actual text.
+    // A prompt written for a system message (the built-in cleanup prompt) has
+    // no placeholder; the transcript follows it in the tags it describes.
+    let processed_prompt = if prompt.contains("${output}") {
+        prompt.replace("${output}", transcription)
+    } else {
+        format!(
+            "{}\n\n{}",
+            prompt.trim(),
+            crate::local_cleanup::wrap_transcript(transcription)
+        )
+    };
     debug!("Processed prompt length: {} chars", processed_prompt.len());
 
     match crate::llm_client::send_chat_completion(
@@ -453,6 +497,62 @@ pub(crate) struct ProcessedTranscription {
     pub post_process_prompt: Option<String>,
     /// `final_text` is the bare transcript because post-processing failed.
     pub post_process_failed: bool,
+    /// Why local AI cleanup was not used, in place of the generic
+    /// `PostProcessFailed` notice: the code and a technical detail.
+    pub post_process_notice: Option<(NoticeCode, Option<String>)>,
+}
+
+/// The plain reason shown when local AI cleanup could not be used. The words
+/// are always typed as spoken in that case.
+fn cleanup_notice(error: &CleanupError) -> (NoticeCode, Option<String>) {
+    match error {
+        CleanupError::NotReady => (NoticeCode::AiCleanupNotReady, None),
+        CleanupError::TooSlow => (NoticeCode::AiCleanupTooSlow, None),
+        CleanupError::Rejected(reason) => {
+            (NoticeCode::AiCleanupSkipped, Some(format!("{reason:?}")))
+        }
+        CleanupError::NotDownloaded => (
+            NoticeCode::AiCleanupUnavailable,
+            Some("The AI cleanup model is not downloaded.".into()),
+        ),
+        CleanupError::RuntimeMissing => (
+            NoticeCode::AiCleanupUnavailable,
+            Some("This copy does not include llama-server.".into()),
+        ),
+        CleanupError::StartFailed(detail) | CleanupError::Failed(detail) => {
+            (NoticeCode::AiCleanupUnavailable, Some(detail.clone()))
+        }
+    }
+}
+
+/// Cleanup on this computer through llama-server.
+async fn local_post_process(
+    app: &AppHandle,
+    settings: &AppSettings,
+    transcription: &str,
+) -> (PostProcessOutcome, Option<(NoticeCode, Option<String>)>) {
+    if !crate::local_cleanup::worth_cleaning(transcription) {
+        debug!("AI cleanup skipped: too short to need it");
+        return (PostProcessOutcome::Skipped, None);
+    }
+    let Some(llm) = app.try_state::<Arc<LlmServerManager>>() else {
+        warn!("AI cleanup is not set up in this process; typing the words as spoken");
+        return (
+            PostProcessOutcome::Failed,
+            Some(cleanup_notice(&CleanupError::RuntimeMissing)),
+        );
+    };
+    let llm = Arc::clone(&llm);
+    let prompt = llm_server::system_prompt_for(settings);
+    match llm.clean(transcription, &prompt).await {
+        // Only filler was said: type it as spoken rather than nothing.
+        Ok(cleaned) if is_blank_transcription(&cleaned) => (PostProcessOutcome::Skipped, None),
+        Ok(cleaned) => (PostProcessOutcome::Done(cleaned), None),
+        Err(error) => {
+            warn!("AI cleanup not used, typing the words as spoken: {error:?}");
+            (PostProcessOutcome::Failed, Some(cleanup_notice(&error)))
+        }
+    }
 }
 
 pub(crate) async fn process_transcription_output(
@@ -465,8 +565,34 @@ pub(crate) async fn process_transcription_output(
     let mut post_processed_text: Option<String> = None;
     let mut post_process_prompt: Option<String> = None;
     let mut post_process_failed = false;
+    let mut post_process_notice = None;
 
-    if post_process {
+    if post_process && settings.post_process_provider_id == LOCAL_PROVIDER_ID {
+        let outcome = match tokio::time::timeout(
+            POST_PROCESS_TIMEOUT,
+            local_post_process(app, &settings, &final_text),
+        )
+        .await
+        {
+            Ok((outcome, notice)) => {
+                post_process_notice = notice;
+                outcome
+            }
+            Err(_) => {
+                post_process_notice = Some((NoticeCode::AiCleanupTooSlow, None));
+                PostProcessOutcome::Failed
+            }
+        };
+        match outcome {
+            PostProcessOutcome::Skipped => {}
+            PostProcessOutcome::Failed => post_process_failed = true,
+            PostProcessOutcome::Done(processed_text) => {
+                post_processed_text = Some(processed_text.clone());
+                final_text = processed_text;
+                post_process_prompt = Some(llm_server::system_prompt_for(&settings));
+            }
+        }
+    } else if post_process {
         // A reply that's blank once cleaned is no better than none.
         let outcome = match tokio::time::timeout(
             POST_PROCESS_TIMEOUT,
@@ -510,6 +636,7 @@ pub(crate) async fn process_transcription_output(
         post_processed_text,
         post_process_prompt,
         post_process_failed,
+        post_process_notice,
     }
 }
 
@@ -615,6 +742,12 @@ impl ShortcutAction for TranscribeAction {
             overlay_started.elapsed()
         );
         debug!("Microphone mode - always_on: {}", is_always_on);
+
+        // AI cleanup on this computer: start loading its model now, so the
+        // load hides behind the speech. Does nothing while the switch is off.
+        if self.post_process || settings.post_process_enabled {
+            app.state::<Arc<LlmServerManager>>().prewarm();
+        }
 
         let mut recording_error: Option<anyhow::Error> = None;
         let recording_start_time = Instant::now();
@@ -736,7 +869,9 @@ impl ShortcutAction for TranscribeAction {
         play_feedback_sound(app, SoundType::Stop);
 
         let binding_id = binding_id.to_string(); // Clone binding_id for the async task
-        let post_process = self.post_process;
+                                                 // With the AI cleanup switch on, the normal talk key is cleaned too
+                                                 // (PLAN.md 10.4); the second key stays as a per-dictation override.
+        let post_process = self.post_process || get_settings(app).post_process_enabled;
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -775,6 +910,10 @@ impl ShortcutAction for TranscribeAction {
                     // Save WAV concurrently with transcription
                     let sample_count = samples.len();
                     let file_name = format!("handy-{}.wav", chrono::Utc::now().timestamp());
+                    // Student edition: the recording goes on any exit but a
+                    // saved failure (see RecordingGuard).
+                    let mut recording_guard =
+                        RecordingGuard::new(Arc::clone(&hm), file_name.clone());
                     let wav_path = hm.recordings_dir().join(&file_name);
                     let wav_path_for_verify = wav_path.clone();
                     let samples_for_wav = samples.clone();
@@ -824,6 +963,7 @@ impl ShortcutAction for TranscribeAction {
                         Ok(Transcription {
                             text: transcription,
                             language,
+                            ..
                         }) => {
                             debug!(
                                 "Transcription completed in {:?}: '{}'",
@@ -857,8 +997,14 @@ impl ShortcutAction for TranscribeAction {
                                 return;
                             }
 
-                            // Save to history if WAV was saved
-                            if wav_saved {
+                            // Save to history if WAV was saved. Where audio is
+                            // not kept, a take with no words leaves no entry:
+                            // its text would be empty, which History reads as
+                            // "failed, can be retried".
+                            if wav_saved
+                                && (crate::edition::keeps_dictation_audio()
+                                    || !transcription.trim().is_empty())
+                            {
                                 if let Err(err) = hm.save_entry(
                                     file_name,
                                     transcription,
@@ -891,6 +1037,7 @@ impl ShortcutAction for TranscribeAction {
                                 let ah_clone = ah.clone();
                                 let paste_time = Instant::now();
                                 let post_process_failed = processed.post_process_failed;
+                                let post_process_notice = processed.post_process_notice.clone();
                                 let rm_for_paste = Arc::clone(&rm);
                                 // Taken before the paste thread exists, and so
                                 // before the next session can start.
@@ -927,12 +1074,24 @@ impl ShortcutAction for TranscribeAction {
                                                             NoticeSource::Dictation,
                                                         );
                                                     }
-                                                    let notice = post_process_failed.then(|| {
-                                                        Notice::new(
-                                                            NoticeCode::PostProcessFailed,
-                                                            NoticeSource::Dictation,
-                                                        )
-                                                    });
+                                                    let notice = match post_process_notice {
+                                                        Some((code, detail)) => {
+                                                            let notice = Notice::new(
+                                                                code,
+                                                                NoticeSource::Dictation,
+                                                            );
+                                                            Some(match detail {
+                                                                Some(d) => notice.with_detail(d),
+                                                                None => notice,
+                                                            })
+                                                        }
+                                                        None => post_process_failed.then(|| {
+                                                            Notice::new(
+                                                                NoticeCode::PostProcessFailed,
+                                                                NoticeSource::Dictation,
+                                                            )
+                                                        }),
+                                                    };
                                                     (TranscriptionOutcome::Typed, notice)
                                                 }
                                                 Ok(utils::PasteOutcome::Blocked) => (
@@ -1010,7 +1169,7 @@ impl ShortcutAction for TranscribeAction {
                             );
                             // Save entry with empty text so user can retry
                             if wav_saved {
-                                if let Err(save_err) = hm.save_entry(
+                                match hm.save_entry(
                                     file_name,
                                     String::new(),
                                     post_process,
@@ -1018,7 +1177,11 @@ impl ShortcutAction for TranscribeAction {
                                     None,
                                     None,
                                 ) {
-                                    error!("Failed to save failed history entry: {}", save_err);
+                                    // Re-transcribe needs the audio.
+                                    Ok(_) => recording_guard.keep(),
+                                    Err(save_err) => {
+                                        error!("Failed to save failed history entry: {}", save_err);
+                                    }
                                 }
                             }
                             set_tray_state(&ah, TrayIconState::Idle);

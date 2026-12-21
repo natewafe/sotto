@@ -16,6 +16,10 @@ use std::thread;
 /// Send a transcription input to the coordinator.
 /// Used by signal handlers, CLI flags, and any other external trigger.
 pub fn send_transcription_input(app: &AppHandle, binding_id: &str, source: &str) {
+    // Students have one talk key; the separate cleanup trigger does nothing.
+    if binding_id == "transcribe_with_post_process" && crate::edition::is_student_edition() {
+        return;
+    }
     if let Some(c) = app.try_state::<TranscriptionCoordinator>() {
         c.send_external_input(binding_id, source);
     } else {
