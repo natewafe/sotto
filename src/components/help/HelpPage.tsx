@@ -43,6 +43,8 @@ const LinkButton: React.FC<{
 export const HelpPage: React.FC = () => {
   const { t } = useTranslation();
   const os = useOsType();
+  // Wording for the menu bar (Mac) instead of the area next to the clock.
+  const mac = os === "macos" ? "mac" : undefined;
   const { settings } = useSettings();
   const binding = settings?.bindings?.transcribe?.current_binding ?? "";
 
@@ -58,7 +60,7 @@ export const HelpPage: React.FC = () => {
           <li>{t("help.first.step1")}</li>
           <li>
             {t("help.first.step2before")}{" "}
-            <Keycaps binding={binding} osType={os} size="line" />
+            <Keycaps binding={binding} osType={os} size="line" />{" "}
             {t("help.first.step2after")}
           </li>
           <li>{t("help.first.step3")}</li>
@@ -102,8 +104,8 @@ export const HelpPage: React.FC = () => {
       <HelpUpdatesSlot />
 
       <HelpSection id="where" title={t("help.where.title")}>
-        <p className="m-0">{t("help.where.icon")}</p>
-        <p className="m-0">{t("help.where.close")}</p>
+        <p className="m-0">{t("help.where.icon", { context: mac })}</p>
+        <p className="m-0">{t("help.where.close", { context: mac })}</p>
       </HelpSection>
 
       <HelpSection id="fixes" title={t("help.fix.title")}>
@@ -114,7 +116,7 @@ export const HelpPage: React.FC = () => {
                 {t(`help.fix.${key}.q`)}
               </summary>
               <p className="m-0 mt-1.5 ps-4 text-sm text-ink-2">
-                {t(`help.fix.${key}.a`)}
+                {t(`help.fix.${key}.a`, { context: mac })}
               </p>
             </details>
           ))}

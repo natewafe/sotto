@@ -365,9 +365,6 @@
     "prefix": "Speech model:"
   },
   "settings": {
-    "modelSettings": {
-      "title": "{{model}} 설정"
-    },
     "general": {
       "title": "일반",
       "shortcut": {
@@ -544,7 +541,8 @@
       "startHidden": {
         "label": "숨김으로 시작",
         "description": "창을 열지 않고 시작합니다.",
-        "needsTray": "트레이 아이콘이 필요합니다. 아이콘이 없으면 창을 닫을 때 Sotto가 종료됩니다."
+        "needsTray": "트레이 아이콘이 필요합니다. 아이콘이 없으면 창을 닫을 때 Sotto가 종료됩니다.",
+        "description_mac": "Open Sotto without showing this window. You can still find it in the menu bar."
       },
       "autostart": {
         "label": "시작 시 실행",
@@ -553,7 +551,8 @@
       "showTrayIcon": {
         "label": "트레이 아이콘 표시",
         "description": "시스템 트레이에 Sotto 아이콘을 표시합니다. 끄면 창을 닫을 때 Sotto가 종료됩니다.",
-        "descriptionMacos": "메뉴 막대에 Sotto 아이콘을 표시합니다. 끄면 Sotto가 Dock에 남아 있습니다."
+        "descriptionMacos": "메뉴 막대에 Sotto 아이콘을 표시합니다. 끄면 Sotto가 Dock에 남아 있습니다.",
+        "label_mac": "Show Sotto in the menu bar"
       },
       "overlay": {
         "style": {
@@ -634,10 +633,9 @@
       "customWords": {
         "title": "사용자 정의 단어",
         "description": "지원되는 모델이 이름과 전문 용어를 인식하도록 도와줍니다. 퍼지 교정은 현재 A–Z 문자와 숫자를 사용하는 단어로 제한됩니다.",
-        "placeholder": "단어 추가",
-        "add": "추가",
         "remove": "{{word}} 제거",
-        "duplicate": "\"{{word}}\"이(가) 이미 존재합니다"
+        "open": "Open Dictionary",
+        "oldList": "Words from the older list. They still work. Click one to remove it."
       },
       "voiceActivityDetection": {
         "title": "음성 활동 감지",
@@ -1177,10 +1175,10 @@
       "title": "Talk instead of typing",
       "subtitle": "Sotto types what you say, in any app: Docs, Discord, your browser.",
       "noAccount": "No account, no sign-in.",
-      "private": "Your voice stays on this laptop. Nothing is uploaded.",
+      "private": "Your voice stays on this computer. Nothing is uploaded.",
       "offline": "One download now, then it works with no internet.",
       "modelTitle": "Setting up the Standard speech model",
-      "modelBody": "Sotto will download Standard ({{size}}, English and 24 other European languages). If your laptop turns out to be slow, it will offer a smaller one.",
+      "modelBody": "Sotto will download Standard ({{size}}, English and 24 other European languages). If your computer turns out to be slow, it will offer a smaller one.",
       "youSpeak": "You will speak",
       "otherLanguage": "I speak another language",
       "unsupported": "Standard does not know {{languages}} well. English and European languages work best.",
@@ -1206,8 +1204,8 @@
       "tip": "Tip: tap the key once to keep talking hands-free, tap again to stop.",
       "recheck": "That one was slow.",
       "recheckSub": "The first try can be slower while Sotto wakes up ({{wait}} for {{audio}} seconds). Read the sentence once more so we can check properly.",
-      "slowTitle": "This laptop is on the slow side",
-      "slowTook": "That took {{wait}} for a {{audio}}-second sentence. This laptop is on the slow side.",
+      "slowTitle": "This computer is on the slow side",
+      "slowTook": "That took {{wait}} for a {{audio}}-second sentence. This computer is on the slow side.",
       "slowBody": "The Light model is about 4 times faster and a bit less accurate. It is a {{size}} download and English only.",
       "switchLight": "Switch to Light ({{size}})",
       "retryLight": "Retry Light download",
@@ -1234,7 +1232,8 @@
       "how": "Click where you type, hold",
       "howEnd": ", talk, let go.",
       "where": "Sotto lives by the clock: click the small ^ arrow if you cannot see it.",
-      "autostart": "Start Sotto when I turn on my laptop"
+      "autostart": "Start Sotto when I turn on my computer",
+      "where_mac": "Sotto lives in the menu bar, top right of your screen. Click its icon there to open this window."
     },
     "modelName": "{{name}} speech model"
   },
@@ -1278,9 +1277,10 @@
       "cancel": "Changed your mind halfway? Press Escape while you talk and nothing is typed.",
       "history": "Every dictation is saved in History. If words did not land in an app, copy them from there.",
       "cleanup": "AI cleanup takes out \"um\" and \"uh\" and follows corrections like \"Tuesday, actually Wednesday\". Turn it on in Settings.",
-      "tray": "Sotto lives by the clock. Click its icon to open this window, or right-click it to copy your last dictation.",
+      "tray": "Sotto lives next to the clock, bottom right of your screen (click the small ^ arrow if you cannot see it). Click its icon to open this window, or right-click it to copy your last dictation.",
       "microphone": "Using a headset? Pick it under Settings, Microphone and sounds, so Sotto listens to the right one.",
-      "private": "Your voice never leaves this computer. Once set up, Sotto works with no internet."
+      "private": "Your voice never leaves this computer. Once set up, Sotto works with no internet.",
+      "tray_mac": "Sotto lives in the menu bar, top right of your screen. Click its icon to open this window or to copy your last dictation."
     },
     "help": {
       "before": "Stuck or curious? Read",
@@ -1323,7 +1323,7 @@
     },
     "dictionary": {
       "title": "Dictionary: names spelled right",
-      "what": "Add a word to the Dictionary with how it should be spelled and what the speech model hears instead, for example Claude, heard as \"clawed\". Sotto then fixes it in every dictation, even after AI cleanup. Add whole phrases such as \"cloud code\", not everyday words on their own.",
+      "what": "Add a word to the Dictionary with how it should be spelled and what the speech model hears instead, for example Claude, heard as \"clawed\". Sotto then fixes it in every dictation, even after AI cleanup. Add whole phrases, such as Claude Code for \"cloud code\", not everyday words on their own.",
       "spell": "Or spell it out loud right after the word: \"no, it's spelled K U B E R N E T E S\", \"spell that C-L-A-U-D-E\" or \"that's Claude with a C\". Sotto fixes that dictation and offers to remember the word. In History, \"Always spell it this way\" does the same.",
       "open": "Open the Dictionary"
     },
@@ -1340,8 +1340,10 @@
     },
     "where": {
       "title": "Where is Sotto?",
-      "icon": "Sotto keeps running by the clock at the bottom of the screen. If you cannot see its icon, click the small arrow (^) there. Click the icon to open this window. Right-click it for more choices.",
-      "close": "Closing this window does not quit Sotto. It keeps listening for your talk key. To quit for good, right-click the icon and choose Quit."
+      "icon": "Sotto keeps running next to the clock, bottom right of your screen. If you cannot see its icon, click the small arrow (^) there. Click the icon to open this window. Right-click it for more choices.",
+      "close": "Closing this window does not quit Sotto. It keeps listening for your talk key. To quit for good, right-click the icon and choose Quit.",
+      "icon_mac": "Sotto keeps running in the menu bar, top right of your screen. Click its icon to open this window or to see more choices.",
+      "close_mac": "Closing this window does not quit Sotto. It keeps listening for your talk key. To quit for good, click the menu bar icon and choose Quit."
     },
     "fix": {
       "title": "If something does not work",
@@ -1359,7 +1361,8 @@
       },
       "keyDoesNothing": {
         "q": "I press the talk key and nothing happens",
-        "a": "Another app may be using the same keys. Open Settings and choose a different talk key. Check that Sotto is running (look for its icon by the clock). Apps that run as administrator can stop Sotto from seeing your keys while they are in front."
+        "a": "Another app may be using the same keys. Open Settings and choose a different talk key. Check that Sotto is running (look for its icon next to the clock). Apps that run as administrator can stop Sotto from seeing your keys while they are in front.",
+        "a_mac": "Another app may be using the same keys. Open Settings and choose a different talk key. Check that Sotto is running (look for its icon in the menu bar). Make sure Sotto is allowed to control your computer in System Settings, Privacy & Security, Accessibility."
       },
       "noModel": {
         "q": "It says there is no speech model",
@@ -1371,7 +1374,7 @@
       },
       "slow": {
         "q": "It is slow to type my words",
-        "a": "Open Speech models and choose Light, which is much faster on older laptops. If AI cleanup is on, switching it off also makes each dictation faster."
+        "a": "Open Speech models and choose Light, which is much faster on older computers. If AI cleanup is on, switching it off also makes each dictation faster."
       }
     },
     "privacy": {
@@ -1427,9 +1430,9 @@
     "wordLabel": "Right spelling",
     "wordPlaceholder": "Claude",
     "formsLabel": "Sounds like (optional)",
-    "formsPlaceholder": "clawed, claud, cloud code",
+    "formsPlaceholder": "clawed, claud, clod",
     "formsHelp": "Separate with commas. These are the wrong spellings Sotto should fix.",
-    "risky": "\"{{forms}}\" is also an everyday word. Sotto will change every \"{{forms}}\" you say. If you only mean it in a phrase, type the phrase instead (for example \"cloud code\").",
+    "risky": "\"{{forms}}\" is also an everyday word. Sotto will change every \"{{forms}}\" you say. If you only mean it in a phrase, add the whole phrase instead (for example \"cloud code\" for Claude Code).",
     "add": "Add word",
     "addAnyway": "Add anyway",
     "save": "Save",
@@ -1450,7 +1453,7 @@
     "tryResult": "Sotto would type:",
     "howTitle": "How it works",
     "howSpell": "Whole words only, in any capital letters. \"Claude\" fixes \"clawed\" but never changes a word inside another word. Sotto checks your words twice: after it hears you, and again after AI cleanup.",
-    "howTrap": "Careful with everyday words. If \"cloud\" is a sounds-like for Claude, every \"cloud\" you say becomes Claude, even \"the cloud provider\". Add the phrase you really mean instead, like \"cloud code\".",
+    "howTrap": "Careful with everyday words. If \"cloud\" is a sounds-like for Claude, every \"cloud\" you say becomes Claude, even in \"the cloud provider\". Add the whole phrase instead: Claude Code, sounds like \"cloud code\".",
     "always": "Always spell it this way",
     "alwaysWrong": "When Sotto writes",
     "alwaysRight": "Always write",

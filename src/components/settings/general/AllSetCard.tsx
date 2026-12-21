@@ -80,7 +80,10 @@ export const AllSetCard: React.FC = () => {
       <p className="m-0 mt-[6px] text-ink-2">
         {t("student.allSet.how")}{" "}
         <Keycaps binding={shortcut} osType={os} size="line" />
-        {t("student.allSet.howEnd")} {t("student.allSet.where")}
+        {t("student.allSet.howEnd")}{" "}
+        {t("student.allSet.where", {
+          context: os === "macos" ? "mac" : undefined,
+        })}
       </p>
     </section>
   );

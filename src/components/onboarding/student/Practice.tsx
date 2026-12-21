@@ -216,8 +216,11 @@ export const Practice: React.FC<PracticeProps> = ({
           sub={
             <span className="inline-flex flex-wrap items-center justify-center gap-[6px]">
               {t("student.practice.hold")}
-              <Keycaps binding={shortcut} osType={os} size="line" />
-              {t("student.practice.readAloud")}
+              {/* The comma belongs to the keys: no gap between them. */}
+              <span className="inline-flex items-center">
+                <Keycaps binding={shortcut} osType={os} size="line" />
+                {t("student.practice.readAloud")}
+              </span>
             </span>
           }
         />

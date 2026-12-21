@@ -187,7 +187,7 @@ try {
   await goTo("Dictionary");
   check(await typeInto("Claude", "Claude"), "type the word");
   check(
-    await typeInto("clawed, claud, cloud code", "clawed, cloud code"),
+    await typeInto("clawed, claud, clod", "clawed, claud"),
     "type what it sounds like",
   );
   await Bun.sleep(300);
@@ -204,11 +204,11 @@ try {
   );
   await Bun.sleep(800);
   const tryBox = await js<string>(
-    `(() => { const t = [...document.querySelectorAll('input, textarea')].find(i => i.placeholder && !['Claude','clawed, claud, cloud code'].includes(i.placeholder) && /\\s/.test(i.placeholder)); return t ? t.placeholder : ''; })()`,
+    `(() => { const t = [...document.querySelectorAll('input, textarea')].find(i => i.placeholder && !['Claude','clawed, claud, clod'].includes(i.placeholder) && /\\s/.test(i.placeholder)); return t ? t.placeholder : ''; })()`,
   );
   note("Try it placeholder: " + tryBox);
   if (tryBox) {
-    await typeInto(tryBox, "I asked clawed to open cloud code.");
+    await typeInto(tryBox, "I asked clawed to help.");
     await Bun.sleep(700);
   }
   const tried = await js<string>(

@@ -6,7 +6,7 @@
 # for this script only and put back at the end (even if the build fails), so a
 # later normal build in the same window is NOT a student build.
 #
-# Build files go to a folder of their own (default C:\b\target-stu; keep it
+# Build files go to a folder of their own (default <TEMP>\sotto-target; keep it
 # SHORT, Windows paths over 260 characters break). To pick another:
 #   $env:CARGO_TARGET_DIR = 'C:\somewhere\short'
 # The script refuses any folder inside src-tauri, where the normal build lives.

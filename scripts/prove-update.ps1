@@ -12,14 +12,14 @@
 # test key is a throwaway made under -Work; it is not the real update key.
 param(
   [ValidateSet('build', 'serve')][string]$Stage = 'build',
-  [string]$Work = 'C:\b\night\rel-test',
+  [string]$Work = (Join-Path $env:TEMP 'sotto-update-test'),
   [int]$Port = 18765,
   [string[]]$Which = @('A', 'B'),
   [string]$VersionA = '0.11.0',
   [string]$VersionB = '0.11.1'
 )
 $ErrorActionPreference = 'Stop'
-$env:CARGO_TARGET_DIR = 'C:\b\t-rel'
+if (-not $env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR = Join-Path $env:TEMP 'sotto-target-update' }
 $env:CARGO_BUILD_JOBS = '6'
 $repo = Split-Path -Parent $PSScriptRoot
 New-Item -ItemType Directory -Force $Work | Out-Null

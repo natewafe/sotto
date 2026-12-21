@@ -19,10 +19,17 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-export const SRC_RELEASE = process.env.UX_RELEASE ?? "C:/b/target-stu/release";
+// Folders come from the UX_* variables (no guessed folder in the shared temp area).
+const need = (name: string): string => {
+  const v = process.env[name];
+  if (!v) throw new Error(`Set ${name} (see the top of this file).`);
+  return v;
+};
+export const SRC_RELEASE = need("UX_RELEASE");
 export const SRC_RESOURCES =
-  process.env.UX_RESOURCES ?? "C:/b/stu/src-tauri/resources";
-export const SANDBOX = process.env.UX_SANDBOX ?? "C:/b/sb-ux";
+  process.env.UX_RESOURCES ??
+  join(import.meta.dir, "..", "..", "src-tauri", "resources");
+export const SANDBOX = need("UX_SANDBOX");
 export const PORT = Number(process.env.UX_PORT ?? 9341);
 export const EXE = join(SANDBOX, "sotto.exe");
 

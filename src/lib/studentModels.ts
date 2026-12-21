@@ -46,12 +46,12 @@ export const STUDENT_MODEL_FACTS: Record<
 > = {
   [STANDARD_MODEL_REPO]: {
     name: "Standard",
-    description: "Most accurate. English and 24 other European languages.",
+    description: "Most accurate. 25 European languages.",
     sizeBytes: 739_508_576,
   },
   [LIGHT_MODEL_REPO]: {
     name: "Light",
-    description: "Faster on slow laptops. English only.",
+    description: "Faster on slow computers. English only.",
     sizeBytes: 135_373_280,
   },
 };

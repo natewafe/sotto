@@ -110,4 +110,63 @@ for (const [path, text] of walk(en.help).map(
 ))
   assert.ok(text.split(/\s+/).length <= 60, `${path} is over 60 words`);
 
+// Dictionary: the "sounds like" example must not teach a mistake. "cloud code"
+// as a Claude form turned "open cloud code" into "open Claude" (it is Claude Code).
+assert.ok(
+  !/cloud/i.test(en.dictionary.formsPlaceholder),
+  "the sounds-like example must not use cloud",
+);
+assert.equal(en.dictionary.formsPlaceholder, "clawed, claud, clod");
+
+// One obvious place to add words: the Advanced row only points to the Dictionary.
+assert.equal(en.settings.advanced.customWords.open, "Open Dictionary");
+assert.ok(
+  !("placeholder" in en.settings.advanced.customWords),
+  "the old list has no add box any more",
+);
+
+// No settings section is called "Standard settings" (the speech model's name).
+assert.ok(!("modelSettings" in en.settings), "no model-named settings group");
+for (const [path, text] of all)
+  assert.ok(
+    !/standard settings/i.test(text),
+    `"${path}" says Standard settings`,
+  );
+
+// Words that are only right on one computer: each string must be right on a Mac too.
+// "laptop" is fine only for a drawing alt text, the speed test machine and the
+// closed-lid microphone (Mac laptops only); "Windows" only where the text says
+// it is for Windows; "Ctrl" only on Windows-only option labels; "the clock" needs
+// a Mac wording (key + "_mac") that says the menu bar.
+const laptopOk = /screenLabel|speedNote|clamshell|fix\.noMic/;
+const windowsOk =
+  /on Windows|Windows asks|Windows Settings|Windows is blocking|Windows does not|macOS and Windows/;
+for (const [path, text] of all) {
+  // Developer-only switches (debug) are not shown in the public build.
+  if (path.startsWith("settings.debug.")) continue;
+  if (/laptop/i.test(text))
+    assert.ok(laptopOk.test(path), `"${path}" says laptop: ${text}`);
+  if (/\bWindows\b/.test(text))
+    assert.ok(windowsOk.test(text), `"${path}" talks about Windows: ${text}`);
+  if (/Ctrl/.test(text))
+    assert.ok(
+      /autoSubmit\.options|pasteMethod\.options/.test(path),
+      `"${path}" says Ctrl: ${text}`,
+    );
+  if (/\bclock\b/i.test(text)) {
+    assert.ok(
+      !path.endsWith("_mac"),
+      `"${path}" is for the Mac but says clock`,
+    );
+    const hasMac = get(path.replace(/(\.[^.]+)$/, "$1_mac")) !== undefined;
+    // Shown on Windows and Linux only (the Mac has its own text, or the row is hidden).
+    const winOnly =
+      /showTrayIcon\.description$|startHidden\.needsTray$|subTray$/;
+    assert.ok(
+      hasMac || winOnly.test(path),
+      `"${path}" says clock but has no Mac wording`,
+    );
+  }
+}
+
 console.log("uxStrings: ok");

@@ -22,7 +22,9 @@ export const ShowTrayIcon: React.FC<ShowTrayIconProps> = React.memo(
         checked={showTrayIcon}
         onChange={(enabled) => updateSetting("show_tray_icon", enabled)}
         isUpdating={isUpdating("show_tray_icon")}
-        label={t("settings.advanced.showTrayIcon.label")}
+        label={t("settings.advanced.showTrayIcon.label", {
+          context: osType === "macos" ? "mac" : undefined,
+        })}
         description={
           osType === "macos"
             ? t("settings.advanced.showTrayIcon.descriptionMacos")
