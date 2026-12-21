@@ -126,7 +126,7 @@ windows = { version = "0.62.2", features = [
   "Win32_Graphics_Gdi",
   "Win32_UI_WindowsAndMessaging",
 ] }
-winreg = "0.55"
+winreg = "0.56"
 # Already in the tree through the clipboard plugin. Used directly to mark the
 # transcript so Windows clipboard history and cloud clipboard skip it.
 arboard = { version = "3.6.1", default-features = false }
