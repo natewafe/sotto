@@ -43,23 +43,12 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.3.12"
-      # Fails on any NEW high or critical advisory in the app's dependencies.
-      # Known ones are listed below with why they don't reach users; remove a
-      # line once the package is upgraded. (docs/security-audit.md has details.)
-      #   vite/rollup/postcss/nanoid/picomatch/source-map-js: build tools only;
-      #     nothing from them runs inside the installed app, and the dev server
-      #     is never run with --host.
-      #   zod GHSA-mrhx-c7xc-m3w5: needs attacker-sized input; the app only
-      #     validates its own settings. Fixed in zod 4 (a major upgrade).
+      # Fails on any high or critical advisory in what ships inside the app.
+      # Build tools that are not direct dependencies (rollup, postcss, nanoid,
+      # picomatch, source-map-js, yaml) are held at patched versions by
+      # `overrides` in package.json.
       - name: bun audit (app dependencies, high and up)
-        run: >-
-          bun audit --prod --audit-level=high
-          --ignore=GHSA-28wg-ghj8-5hjv --ignore=GHSA-2v37-7h3g-55p8
-          --ignore=GHSA-xwg4-73v4-xw9w --ignore=GHSA-c2c7-rcm5-vvqj
-          --ignore=GHSA-6g55-p6wh-862q --ignore=GHSA-r28c-9q8g-f849
-          --ignore=GHSA-mw96-cpmx-2vgc --ignore=GHSA-68fv-2mgg-jv7q
-          --ignore=GHSA-p9ff-h696-f583 --ignore=GHSA-587h-7wmj-h5pm
-          --ignore=GHSA-p4f5-76q4-ffq7 --ignore=GHSA-mrhx-c7xc-m3w5
+        run: bun audit --prod --audit-level=high
       - name: bun audit (all dependencies, report only)
         run: bun audit || true
 

@@ -929,6 +929,54 @@ mod tests {
         assert_eq!(user_version(&conn), MIGRATIONS.len() as i32);
     }
 
+    /// `tests/fixtures/history-v0.11.0.db` was written by the v0.11.0 code
+    /// (rusqlite 0.37, bundled SQLite 3.50). Upgrading SQLite must keep
+    /// every existing history readable and writable.
+    #[test]
+    fn a_history_db_from_v0_11_0_still_opens() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("history.db");
+        std::fs::write(
+            &path,
+            include_bytes!("../../tests/fixtures/history-v0.11.0.db"),
+        )
+        .expect("copy fixture");
+
+        let mut conn = Connection::open(&path).expect("open old database");
+        HistoryManager::apply_migrations(&mut conn).expect("migrate old database");
+        assert_eq!(user_version(&conn), MIGRATIONS.len() as i32);
+
+        let entries: Vec<HistoryEntry> = conn
+            .prepare(&format!(
+                "SELECT {ENTRY_COLUMNS} FROM transcription_history ORDER BY id"
+            ))
+            .expect("prepare")
+            .query_map([], HistoryManager::map_history_entry)
+            .expect("query")
+            .collect::<std::result::Result<_, _>>()
+            .expect("read entries");
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0].transcription_text, "hello from version 0.11.0");
+        assert_eq!(entries[0].language.as_deref(), Some("en"));
+        assert_eq!(entries[0].language_source, Some(LanguageSource::Detected));
+        assert!(entries[1].saved);
+        assert_eq!(
+            entries[1].post_processed_text.as_deref(),
+            Some("So this is a saved one.")
+        );
+        assert_eq!(entries[2].source_name.as_deref(), Some("meeting.mp3"));
+
+        insert_entry(&conn, 1766300300, "written after the upgrade", None);
+        let latest = HistoryManager::get_latest_entry_with_conn(&conn)
+            .expect("fetch latest entry")
+            .expect("entry exists");
+        assert_eq!(latest.transcription_text, "written after the upgrade");
+        let check: String = conn
+            .query_row("PRAGMA integrity_check", [], |row| row.get(0))
+            .expect("integrity check");
+        assert_eq!(check, "ok");
+    }
+
     #[test]
     fn a_database_from_a_newer_handy_still_opens() {
         let mut conn = Connection::open_in_memory().expect("open in-memory db");
