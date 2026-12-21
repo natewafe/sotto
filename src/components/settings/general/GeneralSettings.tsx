@@ -73,8 +73,8 @@ export const GeneralSettings: React.FC = () => {
         {speaksChinese && (
           <ChineseScriptSetting descriptionMode="tooltip" grouped={true} />
         )}
+        <ModelSettingsCard />
       </SettingsGroup>
-      <ModelSettingsCard />
       <SettingsGroup title={t("settings.general.appGroup")}>
         <AutostartToggle descriptionMode="inline" grouped={true} />
         <ThemeSelector descriptionMode="inline" grouped={true} />

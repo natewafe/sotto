@@ -37,7 +37,9 @@ export const StartHidden: React.FC<StartHiddenProps> = React.memo(
         description={
           unavailable
             ? t("settings.advanced.startHidden.needsTray")
-            : t("settings.advanced.startHidden.description")
+            : t("settings.advanced.startHidden.description", {
+                context: osType === "macos" ? "mac" : undefined,
+              })
         }
         descriptionMode={descriptionMode}
         grouped={grouped}

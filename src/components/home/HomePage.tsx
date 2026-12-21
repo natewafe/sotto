@@ -13,7 +13,7 @@ import { TIP_KEYS, dayNumber, nextTip, tipForDay } from "@/lib/tips";
 import { formatRelativeTime } from "@/utils/dateFormat";
 import { copyToClipboard } from "../settings/history/clipboard";
 import { historyText } from "../settings/history/historyText";
-import { AllSetCard } from "../settings/general/AllSetCard";
+import { AllSetCard, useAllSetCardShown } from "../settings/general/AllSetCard";
 
 const RECENT_COUNT = 3;
 
@@ -65,6 +65,9 @@ export const HomePage: React.FC = () => {
   const [tip, setTip] = useState(() =>
     tipForDay(dayNumber(new Date()), TIP_KEYS.length),
   );
+  // The "You're all set" card already says where Sotto lives: no second time.
+  const allSetShown = useAllSetCardShown();
+  const shownTip = allSetShown && TIP_KEYS[tip] === "tray" ? nextTip(tip) : tip;
 
   const loadRecent = useCallback(async () => {
     const result = await commands.getHistoryEntries(null, RECENT_COUNT + 2);
@@ -220,12 +223,14 @@ export const HomePage: React.FC = () => {
             {t("home.tip.title")}
           </h2>
           <p className="m-0 mt-1 text-sm text-ink-2">
-            {t(`home.tips.${TIP_KEYS[tip]}`)}
+            {t(`home.tips.${TIP_KEYS[shownTip]}`, {
+              context: os === "macos" ? "mac" : undefined,
+            })}
           </p>
         </div>
         <button
           type="button"
-          onClick={() => setTip((i) => nextTip(i))}
+          onClick={() => setTip(() => nextTip(shownTip))}
           className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-sm text-ink-2 underline underline-offset-[3px] hover:text-text"
         >
           {t("home.tip.another")}
