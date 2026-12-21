@@ -296,6 +296,11 @@ fn setup_dir(app: &AppHandle) -> Result<PathBuf, Fail> {
 
 /// The fixture folder, when capture mode is on and the folder exists.
 fn fixture_dir(setup_dir: &Path) -> Option<PathBuf> {
+    // Capture mode copies recordings of the user's voice to another folder.
+    // It's for building test fixtures, so the public build never turns it on.
+    if crate::edition::is_student_edition() {
+        return None;
+    }
     let named = std::env::var(FIXTURE_ENV)
         .ok()
         .or_else(|| fs::read_to_string(setup_dir.join(FIXTURE_POINTER_FILE)).ok())?;
@@ -1141,6 +1146,12 @@ mod tests {
         )
         .unwrap();
         export_fixtures(&setup, &manifest);
+        if crate::edition::is_student_edition() {
+            // The public build ignores the pointer file: nothing is copied.
+            assert!(fs::read_dir(&fixtures).unwrap().next().is_none());
+            let _ = fs::remove_dir_all(&root);
+            return;
+        }
         assert_eq!(fs::read(fixtures.join("normal/07.wav")).unwrap(), b"test");
         assert!(!fixtures.join("normal/01.wav").exists());
         let listed = fs::read_to_string(fixtures.join("manifest.jsonl")).unwrap();

@@ -6,6 +6,8 @@ import { BYTES_PER_MB, formatModelSize } from "@/lib/utils/format";
 import { useOnboardingStore } from "./onboardingStore";
 import type { DownloadState, useOnboardingModels } from "./useOnboardingModels";
 import type { CatalogModel } from "@/lib/models/catalog";
+import { isStudentEdition } from "@/lib/edition";
+import { STUDENT_MODEL_FACTS } from "@/lib/studentModels";
 
 type Downloading = Extract<DownloadState, { state: "downloading" }>;
 
@@ -62,7 +64,11 @@ export const DownloadStatus: React.FC<{
 
   if (!model || d.state === "none" || (d.state === "ready" && !loaded.current))
     return null;
-  const name = model.name;
+  // Students know the model as "Standard" or "Light", not by its catalog name.
+  const plain = isStudentEdition
+    ? STUDENT_MODEL_FACTS[model.repository]?.name
+    : undefined;
+  const name = plain ? t("student.modelName", { name: plain }) : model.name;
 
   let icon: React.ReactNode;
   let one: string;

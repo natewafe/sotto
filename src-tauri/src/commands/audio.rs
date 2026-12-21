@@ -167,6 +167,29 @@ pub fn open_microphone_privacy_settings() -> Result<(), String> {
     }
 }
 
+/// Opens the macOS System Settings page where `pane` (`accessibility` or
+/// `microphone`) is switched on. Used by the Mac setup step and its
+/// "permission lost" screen.
+#[tauri::command]
+#[specta::specta]
+pub fn open_mac_privacy_pane(pane: String) -> Result<(), String> {
+    let url = crate::mac_access::privacy_pane_url(&pane)
+        .ok_or_else(|| format!("unknown privacy pane: {pane}"))?;
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(url)
+            .spawn()
+            .map_err(|e| format!("Failed to open System Settings: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = url;
+        Err("System Settings exists only on macOS".to_string())
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn update_microphone_mode(app: AppHandle, always_on: bool) -> Result<(), String> {

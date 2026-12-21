@@ -38,6 +38,14 @@ pub fn model_repo_allowed(student: bool, repo: Option<&str>) -> bool {
     !student || repo.is_some_and(|r| STUDENT_MODEL_REPOS.contains(&r))
 }
 
+/// Whether the "external script" paste method may be used. It runs any
+/// program the settings name with the transcript as its argument, so the
+/// public build leaves it out: a page that could change settings must not be
+/// able to start programs.
+pub const fn allows_external_script_paste() -> bool {
+    !is_student_edition()
+}
+
 /// Whether a History entry's recording should still be on disk.
 ///
 /// Where audio is not kept (the student edition), a recording is only useful

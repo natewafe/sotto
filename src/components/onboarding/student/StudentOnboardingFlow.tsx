@@ -21,6 +21,7 @@ import { Welcome } from "../screens/Welcome";
 import { Permissions } from "../screens/Permissions";
 import { Demo } from "../screens/Demo";
 import { StudentWelcome } from "./StudentWelcome";
+import { MacPermissions } from "./MacPermissions";
 import { StudentDownloadStatus } from "./StudentDownloadStatus";
 import { Practice, type LightOffer } from "./Practice";
 import { showAllSetCard } from "../../settings/general/AllSetCard";
@@ -177,6 +178,18 @@ export const StudentOnboardingFlow: React.FC<{ onComplete: () => void }> = ({
         />
       );
     case "permissions":
+      // On a Mac the step has its own buttons, live ticks and help.
+      if (permissions.platform === "macos")
+        return (
+          <MacPermissions
+            progress={progress}
+            onBack={back}
+            onContinue={() => {
+              store.set({ welcomeBack: false });
+              next();
+            }}
+          />
+        );
       return (
         <Permissions
           permissions={permissions}

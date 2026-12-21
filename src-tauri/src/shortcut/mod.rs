@@ -997,21 +997,28 @@ pub fn change_reliable_paste_setting(app: AppHandle, enabled: bool) -> Result<()
 #[specta::specta]
 pub fn change_paste_method_setting(app: AppHandle, method: String) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
-    let parsed = match method.as_str() {
+    let parsed = parse_paste_method(&method, crate::edition::allows_external_script_paste())?;
+    settings.paste_method = parsed;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+fn parse_paste_method(method: &str, external_script_allowed: bool) -> Result<PasteMethod, String> {
+    Ok(match method {
         "ctrl_v" => PasteMethod::CtrlV,
         "direct" => PasteMethod::Direct,
         "none" => PasteMethod::None,
         "shift_insert" => PasteMethod::ShiftInsert,
         "ctrl_shift_v" => PasteMethod::CtrlShiftV,
-        "external_script" => PasteMethod::ExternalScript,
+        "external_script" if external_script_allowed => PasteMethod::ExternalScript,
+        "external_script" => {
+            return Err("The external script paste method is not available".to_string())
+        }
         other => {
             warn!("Invalid paste method '{}', defaulting to ctrl_v", other);
             PasteMethod::CtrlV
         }
-    };
-    settings.paste_method = parsed;
-    settings::write_settings(&app, settings);
-    Ok(())
+    })
 }
 
 #[tauri::command]
@@ -1054,6 +1061,9 @@ pub fn change_external_script_path_setting(
     app: AppHandle,
     path: Option<String>,
 ) -> Result<(), String> {
+    if !crate::edition::allows_external_script_paste() {
+        return Err("The external script paste method is not available".to_string());
+    }
     let mut settings = settings::get_settings(&app);
     settings.external_script_path = path;
     settings::write_settings(&app, settings);
@@ -1404,6 +1414,15 @@ pub fn change_mute_while_recording_setting(app: AppHandle, enabled: bool) -> Res
 
 #[tauri::command]
 #[specta::specta]
+pub fn change_spoken_edits_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = settings::get_settings(&app);
+    settings.spoken_edits = enabled;
+    settings::write_settings(&app, settings);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn change_append_trailing_space_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
     settings.append_trailing_space = enabled;
@@ -1566,6 +1585,25 @@ pub async fn get_available_accelerators(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn external_script_paste_can_be_refused() {
+        use crate::settings::PasteMethod;
+        assert!(super::parse_paste_method("external_script", false).is_err());
+        assert_eq!(
+            super::parse_paste_method("external_script", true).unwrap(),
+            PasteMethod::ExternalScript
+        );
+        assert_eq!(
+            super::parse_paste_method("ctrl_v", false).unwrap(),
+            PasteMethod::CtrlV
+        );
+        // The public build refuses it.
+        assert_eq!(
+            crate::edition::allows_external_script_paste(),
+            !crate::edition::is_student_edition()
+        );
+    }
+
     use handy_keys::Hotkey;
     use tauri_plugin_global_shortcut::Shortcut;
 

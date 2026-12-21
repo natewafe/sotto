@@ -509,6 +509,10 @@ pub struct AppSettings {
     pub mute_while_recording: bool,
     #[serde(default)]
     pub append_trailing_space: bool,
+    /// Spoken edits such as "scratch that" are applied by fixed rules, with
+    /// or without AI cleanup (`cleanup_rules`).
+    #[serde(default = "default_spoken_edits")]
+    pub spoken_edits: bool,
     #[serde(default = "default_app_language")]
     pub app_language: String,
     #[serde(default = "default_theme")]
@@ -541,6 +545,30 @@ pub struct AppSettings {
     pub external_script_path: Option<String>,
     #[serde(default = "default_filler_word_removal_enabled")]
     pub filler_word_removal_enabled: bool,
+    // ---- Dictionary and Prompt mode (see `dictionary/` and `styles/`) ----
+    /// Spell names and terms the user's way; see `dictionary/mod.rs`.
+    #[serde(default = "default_dictionary_on")]
+    pub dictionary_enabled: bool,
+    #[serde(default)]
+    pub dictionary_entries: Vec<crate::dictionary::DictionaryEntry>,
+    /// The optional "AI tools" starter pack.
+    #[serde(default)]
+    pub dictionary_starter_pack: bool,
+    /// "No, it's spelled C L A U D E" fixes the word just said.
+    #[serde(default = "default_dictionary_on")]
+    pub dictionary_spell_by_voice: bool,
+    /// After a spelled fix, offer once to remember the word.
+    #[serde(default = "default_dictionary_on")]
+    pub dictionary_offer_new_words: bool,
+    /// Words offered but not yet kept or dismissed.
+    #[serde(default)]
+    pub dictionary_suggestions: Vec<crate::dictionary::DictionaryEntry>,
+    /// Rewrite every dictation into a clear prompt for an AI assistant.
+    #[serde(default)]
+    pub prompt_mode_enabled: bool,
+    /// Saying "prompt mode ..." first turns it on for that dictation.
+    #[serde(default = "default_dictionary_on")]
+    pub prompt_mode_spoken_trigger: bool,
     #[serde(default)]
     pub custom_filler_words: Option<Vec<String>>,
     /// Fresh installs default from the OS locale; existing stores are migrated
@@ -594,6 +622,10 @@ fn default_settings_schema_version() -> u32 {
 
 fn default_hold_threshold_ms() -> u64 {
     300
+}
+
+fn default_spoken_edits() -> bool {
+    true
 }
 
 fn default_always_on_microphone() -> bool {
@@ -656,6 +688,10 @@ fn default_language_detection_window_secs() -> u32 {
 }
 
 fn default_filler_word_removal_enabled() -> bool {
+    true
+}
+
+fn default_dictionary_on() -> bool {
     true
 }
 
@@ -1136,6 +1172,7 @@ pub fn get_default_settings() -> AppSettings {
         ai_cleanup_previous_provider: None,
         mute_while_recording: false,
         append_trailing_space: false,
+        spoken_edits: default_spoken_edits(),
         app_language: default_app_language(),
         theme: default_theme(),
         experimental_enabled: false,
@@ -1149,6 +1186,14 @@ pub fn get_default_settings() -> AppSettings {
         typing_tool: default_typing_tool(),
         external_script_path: None,
         filler_word_removal_enabled: default_filler_word_removal_enabled(),
+        dictionary_enabled: default_dictionary_on(),
+        dictionary_entries: Vec::new(),
+        dictionary_starter_pack: false,
+        dictionary_spell_by_voice: default_dictionary_on(),
+        dictionary_offer_new_words: default_dictionary_on(),
+        dictionary_suggestions: Vec::new(),
+        prompt_mode_enabled: false,
+        prompt_mode_spoken_trigger: default_dictionary_on(),
         custom_filler_words: None,
         chinese_script: default_chinese_script(),
         transcribe_accelerator: TranscribeAcceleratorSetting::default(),
@@ -1556,19 +1601,21 @@ fn self_update_possible() -> bool {
     true
 }
 
-/// Update checks are forced off (without touching the persisted setting) when
-/// `HANDY_DISABLE_UPDATER` is set — e.g. by the Nix package, since self-update
-/// can't work against an immutable /nix/store install — or when this build
-/// cannot install its own update (see `linux_self_update_possible`).
+/// Update checks are forced off (without touching the persisted setting) when:
+/// - this is not the public (student) edition. The owner's own build never
+///   phones home, so it never checks for updates;
+/// - `HANDY_DISABLE_UPDATER` is set, e.g. by the Nix package, since self-update
+///   can't work against an immutable /nix/store install;
+/// - this build cannot install its own update (see `linux_self_update_possible`).
+///
+/// The public build checks one address only: the signed `latest.json` on
+/// github.com (`plugins.updater` in `tauri.student.conf.json`). It asks for the
+/// version file and sends nothing else.
 pub fn update_checks_forced_disabled() -> bool {
-    /// Sotto never checks for updates, however it is launched and whatever the
-    /// saved setting says: nothing leaves this machine (PLAN.md trap 1). The
-    /// updater itself is removed with the rest of the privacy lock in M2.
-    const NEVER_CHECK_FOR_UPDATES: bool = true;
     use std::sync::OnceLock;
     static IS_UPDATER_DISABLED: OnceLock<bool> = OnceLock::new();
     *IS_UPDATER_DISABLED.get_or_init(|| {
-        NEVER_CHECK_FOR_UPDATES
+        !crate::edition::is_student_edition()
             || utils::env_flag_enabled("HANDY_DISABLE_UPDATER")
             || !self_update_possible()
     })
@@ -1616,6 +1663,53 @@ pub fn get_recording_retention_period(app: &AppHandle) -> RecordingRetentionPeri
 
 #[cfg(test)]
 mod tests {
+
+    /// The public build's updater config is the security boundary for updates:
+    /// one HTTPS github.com address, a public key to check signatures against,
+    /// and no way to switch signature or transport checks off.
+    #[test]
+    fn student_updater_config_is_locked_down() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.student.conf.json")).unwrap();
+        let updater = &conf["plugins"]["updater"];
+        let endpoints = updater["endpoints"].as_array().unwrap();
+        assert_eq!(endpoints.len(), 1, "exactly one update address");
+        let url = endpoints[0].as_str().unwrap();
+        assert!(
+            url.starts_with("https://github.com/natewafe/sotto/releases/"),
+            "update address must be https on github.com: {url}"
+        );
+        let pubkey = updater["pubkey"].as_str().unwrap();
+        assert!(pubkey.len() > 80, "a real public key must be set");
+        assert!(
+            updater.get("dangerousInsecureTransportProtocol").is_none(),
+            "no insecure-transport flag in the release config"
+        );
+        assert_eq!(conf["bundle"]["createUpdaterArtifacts"], true);
+    }
+
+    /// The owner's own build keeps update checks off: no address, no key.
+    #[test]
+    fn default_updater_config_is_empty() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let updater = &conf["plugins"]["updater"];
+        assert!(updater["endpoints"].as_array().unwrap().is_empty());
+        assert!(updater.get("dangerousInsecureTransportProtocol").is_none());
+    }
+
+    /// Update checks are on in the public build and locked off elsewhere.
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn update_checks_follow_the_edition() {
+        if std::env::var_os("HANDY_DISABLE_UPDATER").is_some() {
+            return;
+        }
+        assert_eq!(
+            update_checks_forced_disabled(),
+            !crate::edition::is_student_edition()
+        );
+    }
     use super::*;
 
     #[test]

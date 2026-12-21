@@ -571,6 +571,32 @@ impl ProgressTarget {
     }
 }
 
+/// Check a file Hugging Face just put in the cache against its pinned hash.
+/// A missing or different file is an error; a different one is deleted from
+/// the cache so it is never loaded and the next try downloads it again.
+fn verify_hf_cached_file(
+    caches: &[Cache],
+    repo_id: &str,
+    revision: &str,
+    filename: &str,
+    expected_sha256: &str,
+) -> Result<()> {
+    let path = hf_cached_path_in(caches, repo_id, revision, filename)
+        .ok_or_else(|| anyhow::anyhow!("{filename} is not in the download cache"))?;
+    let actual = ModelManager::compute_sha256(&path)?;
+    if actual.eq_ignore_ascii_case(expected_sha256) {
+        info!("SHA256 verified for {repo_id}/{filename}");
+        return Ok(());
+    }
+    warn!("SHA256 mismatch for {repo_id}/{filename}: expected {expected_sha256}, got {actual}");
+    if let Err(e) = ModelManager::delete_hf_cache_file_in(caches, repo_id, revision, filename) {
+        warn!("Could not delete the bad download of {filename}: {e}");
+    }
+    Err(anyhow::anyhow!(
+        "the downloaded {filename} did not match its expected SHA-256"
+    ))
+}
+
 /// One file to fetch from Hugging Face, with mirror fallback.
 struct FileTransfer<'a> {
     /// What the logs call it.
@@ -579,6 +605,9 @@ struct FileTransfer<'a> {
     revision: &'a str,
     filename: &'a str,
     mirrors: Vec<crate::catalog::MirrorFile>,
+    /// The pinned hash from the catalog. A file from Hugging Face that doesn't
+    /// match is deleted and the mirrors (also checked) are tried instead.
+    sha256: Option<String>,
     progress: ProgressTarget,
 }
 
@@ -1901,6 +1930,7 @@ impl ModelManager {
                 revision: &revision,
                 filename: &filename,
                 mirrors: crate::catalog::mirror_fallbacks(&model_id),
+                sha256: crate::catalog::offered_file_sha256(&model_id),
                 progress: ProgressTarget {
                     model_id: model_id.clone(),
                     offset,
@@ -1986,6 +2016,7 @@ impl ModelManager {
             revision: &detector.revision,
             filename: &detector.filename,
             mirrors: crate::catalog::language_detector_mirrors(),
+            sha256: Some(detector.sha256().to_string()),
             progress,
         };
         self.fetch_hf_file(&transfer, cancel_token).await
@@ -2169,6 +2200,23 @@ impl ModelManager {
                     attempt += 1;
                 }
             }
+        };
+
+        // Hugging Face serves the pinned revision over HTTPS, but the file is
+        // still checked against the catalog's hash before anything reads it: a
+        // compromised host or cache must not hand the speech engine other bytes.
+        let hf_error = match (hf_error, transfer.sha256.clone()) {
+            (None, Some(expected)) => {
+                let (repo, rev, file) = (repo_id.clone(), revision.clone(), filename.to_string());
+                tokio::task::spawn_blocking(move || {
+                    verify_hf_cached_file(&hf_caches(), &repo, &rev, &file, &expected)
+                })
+                .await
+                .map_err(|e| anyhow::anyhow!("verification task failed: {e}"))
+                .and_then(|r| r)
+                .err()
+            }
+            (other, _) => other,
         };
 
         if let Some(hf_error) = hf_error {
@@ -2652,6 +2700,48 @@ mod tests {
         fs::write(repo_dir.join("refs").join(revision), revision).unwrap();
         fs::write(&snapshot, b"model").unwrap();
         snapshot
+    }
+
+    #[test]
+    fn hf_download_is_used_only_when_its_sha256_matches() {
+        let cache = TempDir::new().unwrap();
+        let caches = [Cache::new(cache.path().to_path_buf())];
+        let (repo, rev, file) = ("handy-computer/x-gguf", "abc", "x.gguf");
+        let path = add_cached_model(cache.path(), repo, rev, file);
+        // sha256(b"model")
+        let good = "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4";
+        assert!(verify_hf_cached_file(&caches, repo, rev, file, good).is_ok());
+        assert!(verify_hf_cached_file(&caches, repo, rev, file, &good.to_uppercase()).is_ok());
+        assert!(path.exists());
+
+        // A tampered file is rejected and removed from the cache.
+        fs::write(&path, b"evil").unwrap();
+        let err = verify_hf_cached_file(&caches, repo, rev, file, good).unwrap_err();
+        assert!(err.to_string().contains("SHA-256"), "{err}");
+        assert!(hf_cached_path_in(&caches, repo, rev, file).is_none());
+
+        // Nothing downloaded: an error, not a pass.
+        assert!(verify_hf_cached_file(&caches, repo, rev, file, good).is_err());
+    }
+
+    #[test]
+    fn every_offered_catalog_file_has_a_pinned_sha256() {
+        for d in crate::catalog::CATALOG.iter() {
+            for f in &d.files {
+                let id = match &d.source {
+                    ModelSource::HuggingFace { repo_id, .. } => format!("{repo_id}/{}", f.filename),
+                    _ => continue,
+                };
+                let sha = crate::catalog::offered_file_sha256(&id);
+                assert!(
+                    sha.as_ref()
+                        .is_some_and(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit())),
+                    "{id} has no pinned SHA-256: {sha:?}"
+                );
+            }
+        }
+        let detector = crate::catalog::LANGUAGE_DETECTOR.as_ref().unwrap();
+        assert_eq!(detector.sha256().len(), 64);
     }
 
     #[test]

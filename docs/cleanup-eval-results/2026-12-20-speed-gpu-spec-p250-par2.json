@@ -1,0 +1,33 @@
+{
+  "args": {
+    "server": "llama-server (b13492)",
+    "model": "openwhispr-text-edit-0.8b-v1-Q8_0.gguf",
+    "device": "Vulkan1",
+    "spec": true,
+    "parallel": 2,
+    "ctx": 8192,
+    "part_words": 250,
+    "repeat": 1,
+    "lengths": "600,1500",
+    "threads": 0
+  },
+  "load_s": 5.058769900002517,
+  "rows": [
+    {
+      "words": 600,
+      "parts": 3,
+      "first_s": 14.449,
+      "warm_median_s": 11.336,
+      "warm_min_s": 11.336,
+      "cut_off": false
+    },
+    {
+      "words": 1500,
+      "parts": 7,
+      "first_s": 29.058,
+      "warm_median_s": 32.993,
+      "warm_min_s": 32.993,
+      "cut_off": false
+    }
+  ]
+}

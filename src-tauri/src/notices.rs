@@ -42,6 +42,8 @@ pub enum NoticeCode {
     TranscriptionFailed,
     PasteFailed,
     PasteBlockedElevated,
+    /// macOS Accessibility is off for Sotto (the text is on the clipboard).
+    AccessibilityLost,
     NoMicrophone,
     MicrophoneSilent,
     MicPermissionDenied,
@@ -59,6 +61,14 @@ pub enum NoticeCode {
     AiCleanupSkipped,
     /// Local AI cleanup can't run (detail: why).
     AiCleanupUnavailable,
+    /// A long dictation was typed as spoken, all or in part: too long for the
+    /// model, or its time ran out before every part was cleaned.
+    AiCleanupTooLong,
+    /// Prompt mode could not rewrite this dictation, so its words were typed
+    /// as spoken (detail: why).
+    PromptModeFallback,
+    /// The talk key could not be claimed, usually because another app uses it.
+    ShortcutInUse,
 }
 
 impl NoticeCode {
@@ -67,19 +77,23 @@ impl NoticeCode {
             Self::TranscriptionFailed
             | Self::PasteFailed
             | Self::PasteBlockedElevated
+            | Self::AccessibilityLost
             | Self::NoMicrophone
             | Self::MicrophoneSilent
             | Self::MicPermissionDenied
             | Self::RecordingFailed
             | Self::ModelLoadFailed
             | Self::NoModelSelected
+            | Self::ShortcutInUse
             | Self::FileTranscriptionFailed => NoticeLevel::Error,
             Self::PostProcessFailed
             | Self::FilePostProcessFailed
             | Self::AiCleanupNotReady
             | Self::AiCleanupTooSlow
             | Self::AiCleanupSkipped
-            | Self::AiCleanupUnavailable => NoticeLevel::Warning,
+            | Self::AiCleanupUnavailable
+            | Self::AiCleanupTooLong
+            | Self::PromptModeFallback => NoticeLevel::Warning,
         }
     }
 
@@ -89,6 +103,7 @@ impl NoticeCode {
             Self::TranscriptionFailed => &strings.transcription_failed_title,
             Self::PasteFailed => &strings.paste_failed_title,
             Self::PasteBlockedElevated => &strings.paste_blocked_elevated_title,
+            Self::AccessibilityLost => &strings.accessibility_lost_title,
             Self::NoMicrophone => &strings.no_input_device_title,
             Self::MicrophoneSilent => &strings.microphone_silent_title,
             Self::MicPermissionDenied => &strings.mic_permission_denied_title,
@@ -102,6 +117,9 @@ impl NoticeCode {
             Self::AiCleanupTooSlow => &strings.ai_cleanup_too_slow_title,
             Self::AiCleanupSkipped => &strings.ai_cleanup_skipped_title,
             Self::AiCleanupUnavailable => &strings.ai_cleanup_unavailable_title,
+            Self::AiCleanupTooLong => &strings.ai_cleanup_too_long_title,
+            Self::PromptModeFallback => &strings.prompt_mode_fallback_title,
+            Self::ShortcutInUse => &strings.shortcut_in_use_title,
         }
     }
 }

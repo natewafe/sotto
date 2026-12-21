@@ -1,0 +1,186 @@
+name: "mac check"
+
+# Checks the macOS build of Sotto on GitHub's Mac computers: lint and tests,
+# a full student-edition build to a .dmg, and a launch test. Nobody on the team
+# owns a Mac, so this workflow is the Mac test machine.
+#
+# Runs by hand (Actions tab -> "mac check" -> Run workflow) and on every push to
+# a branch named ci/mac*. Every push and pull request also runs the Mac tests in
+# ci.yml, and the Release workflow builds and smoke-tests both Mac .dmg files;
+# this one adds the AI cleanup end-to-end run and the permissions screenshots.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/mac*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CACHE_ON_FAILURE: "true"
+
+jobs:
+  frontend:
+    name: frontend (lint, types, tests)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - run: bun install --frozen-lockfile
+      - name: ESLint
+        run: bun run lint
+      - name: TypeScript
+        run: bunx tsc --noEmit
+      - name: Frontend tests
+        run: |
+          set -e
+          for s in $(bun -e 'console.log(Object.keys(JSON.parse(require("fs").readFileSync("package.json","utf8")).scripts).filter(k=>k.startsWith("test:")&&!k.includes("playwright")).join(" "))'); do
+            echo "::group::bun run $s"
+            bun run "$s"
+            echo "::endgroup::"
+          done
+      - name: Catalog and language checks
+        run: |
+          bun run check:color-fallbacks
+          bun run check:model-languages
+          bun run check:catalog
+
+      # Pictures of the Mac permissions step (the macOS calls are faked), so
+      # its looks can be checked without a Mac and without System Settings.
+      - name: Permissions step screenshots
+        run: |
+          set -e
+          bunx playwright install chromium
+          (bunx vite --port 1420 > "$RUNNER_TEMP/vite.log" 2>&1 &)
+          for i in $(seq 1 30); do curl -sf http://localhost:1420/ >/dev/null && break; sleep 1; done
+          mkdir -p "$RUNNER_TEMP/perm-shots"
+          bun tests/visual/mac-permissions-shots.ts "$RUNNER_TEMP/perm-shots"
+      - name: Upload permissions step screenshots
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: mac-permissions-step
+          path: ${{ runner.temp }}/perm-shots
+          if-no-files-found: warn
+
+  app:
+    name: app (${{ matrix.name }})
+    needs: frontend
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple Silicon
+            runner: macos-latest
+            target: aarch64-apple-darwin
+          - name: Intel
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: mac-check-${{ matrix.target }}
+          cache-bin: false
+
+      - run: bun install --frozen-lockfile
+
+      # The frontend must exist for the app crate to compile (generate_context!).
+      - name: Build frontend (normal)
+        run: bun run build
+
+      - name: cargo test (normal build)
+        timeout-minutes: 40
+        working-directory: src-tauri
+        run: |
+          set -o pipefail
+          cargo test --lib --bins --tests 2>&1 | tail -n 400
+
+      - name: cargo test (student edition)
+        timeout-minutes: 40
+        working-directory: src-tauri
+        env:
+          SOTTO_TEST_BUILD: "1"
+          SOTTO_STUDENT_EDITION: "1"
+        run: |
+          set -o pipefail
+          cargo test --lib --bins --tests 2>&1 | tail -n 400
+
+      - name: Build the student .dmg
+        run: bash scripts/build-student.sh ${{ matrix.target }}
+
+      - name: Smoke test (install, launch, screenshot)
+        run: |
+          DMG="$(find src-tauri/target/${{ matrix.target }}/release/bundle/dmg -name '*.dmg' | head -n 1)"
+          bash scripts/ci/mac-smoke.sh "$DMG" "$RUNNER_TEMP/smoke"
+
+      # The whole cleanup path on this Mac: the shipped llama-server, the real
+      # model (downloaded here, never bundled), three real requests, the
+      # refusal of a request without the key, and no process left behind.
+      - name: AI cleanup end to end
+        working-directory: src-tauri
+        run: |
+          set -euo pipefail
+          MODEL="$RUNNER_TEMP/openwhispr-text-edit-0.8b-v1-Q8_0.gguf"
+          curl --fail --location --silent --show-error --retry 3 -o "$MODEL" \
+            "https://huggingface.co/OpenWhispr/openwhispr-text-edit-0.8b-GGUF/resolve/10d3c105d746f24f3ea7e18b151fef77ef62a39b/openwhispr-text-edit-0.8b-v1-Q8_0.gguf"
+          echo "679ae96080489d6f97fd50222d59f9b25a7401973325ae383e700e127ecf989b  $MODEL" | shasum -a 256 -c -
+          # Where does the start-up time go? Start the server by hand on the CPU
+          # (as Sotto does), time it, keep its log.
+          mkdir -p "$RUNNER_TEMP/smoke"
+          START=$(date +%s)
+          "$PWD/resources/llama/llama-server" --model "$MODEL" --host 127.0.0.1 --port 18089 \
+            --ctx-size 4096 --parallel 1 --no-webui --reasoning off --cache-ram 64 \
+            --device none --n-gpu-layers 0 > "$RUNNER_TEMP/smoke/llama-start.log" 2>&1 &
+          LPID=$!
+          for i in $(seq 1 240); do
+            curl -sf http://127.0.0.1:18089/health >/dev/null 2>&1 && break
+            sleep 0.5
+          done
+          echo "llama-server on the CPU was ready after $(( $(date +%s) - START )) s" | tee "$RUNNER_TEMP/smoke/llama-start-time.txt"
+          kill "$LPID" || true
+          wait "$LPID" 2>/dev/null || true
+          SOTTO_LLAMA_SERVER="$PWD/resources/llama/llama-server" \
+          SOTTO_TEST_CLEANUP_MODEL="$MODEL" \
+          cargo test --lib real_server_cleans_and_keeps_words -- --ignored --nocapture 2>&1 | tail -n 40
+          # (set -o pipefail above makes a failing test fail this step)
+          sleep 3
+          if pgrep -fl "resources/llama/llama-server"; then echo "llama-server was left running"; exit 1; fi
+          echo "no llama-server left running"
+
+      - name: Upload smoke results
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: smoke-${{ matrix.target }}
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: warn
+
+      - name: Upload the .dmg
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: sotto-student-${{ matrix.target }}-dmg
+          path: src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          if-no-files-found: warn
+          retention-days: 7

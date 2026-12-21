@@ -312,10 +312,18 @@ const RecordingOverlay: React.FC = () => {
 
   // dot (left) | waveform (center) | timer + cancel (right) — same structure for
   // pill & panel, so the Live morph is a pure width change.
-  const listeningRow = (showTimer: boolean, showCancel: boolean) => (
+  const listeningRow = (
+    showTimer: boolean,
+    showCancel: boolean,
+    showLabel = false,
+  ) => (
     <div className="sbase">
       <div className="sbase-l">
         <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
+        {/* A word beside the dot, so the bar is never a mystery. */}
+        {showLabel && (
+          <span className="slisten-label">{t("overlay.listening")}</span>
+        )}
       </div>
       {waveform}
       <div className="sbase-r">
@@ -451,7 +459,7 @@ const RecordingOverlay: React.FC = () => {
           ? noticeRow
           : working
             ? workingRow(workLabel, true)
-            : listeningRow(false, true)}
+            : listeningRow(false, true, true)}
       </div>
     </div>
   );

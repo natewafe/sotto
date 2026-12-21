@@ -154,7 +154,8 @@
 
   /* Grey steps: secondary text, hints/icons, control edges, dividers, hover fill. */
   --color-ink-2: color-mix(in srgb, var(--color-text) 60%, transparent);
-  --color-ink-3: var(--color-mid-gray);
+  /* 58% keeps hints above the 4.5:1 contrast target in both themes. */
+  --color-ink-3: color-mix(in srgb, var(--color-text) 58%, transparent);
   --color-line-strong: color-mix(
     in srgb,
     var(--color-mid-gray) 80%,
@@ -277,12 +278,15 @@
        pair and the same theme switching as the tokens above. */
     --light-color-ink-2: rgba(15, 15, 15, 0.6);
     --dark-color-ink-2: rgba(251, 251, 251, 0.6);
+    --light-color-ink-3: rgba(15, 15, 15, 0.58);
+    --dark-color-ink-3: rgba(251, 251, 251, 0.58);
     --light-color-plum-pick: rgba(56, 39, 49, 0.6);
     --dark-color-plum-pick: rgba(251, 251, 251, 0.6);
     --light-color-plum-faint: rgba(56, 39, 49, 0.22);
     --dark-color-plum-faint: rgba(251, 251, 251, 0.22);
 
     --color-ink-2: var(--light-color-ink-2);
+    --color-ink-3: var(--light-color-ink-3);
     --color-plum-pick: var(--light-color-plum-pick);
     --color-plum-faint: var(--light-color-plum-faint);
   }
@@ -290,6 +294,7 @@
   @media (prefers-color-scheme: dark) {
     :root {
       --color-ink-2: var(--dark-color-ink-2);
+      --color-ink-3: var(--dark-color-ink-3);
       --color-plum-pick: var(--dark-color-plum-pick);
       --color-plum-faint: var(--dark-color-plum-faint);
     }
@@ -297,12 +302,14 @@
 
   :root[data-theme="light"] {
     --color-ink-2: var(--light-color-ink-2);
+    --color-ink-3: var(--light-color-ink-3);
     --color-plum-pick: var(--light-color-plum-pick);
     --color-plum-faint: var(--light-color-plum-faint);
   }
 
   :root[data-theme="dark"] {
     --color-ink-2: var(--dark-color-ink-2);
+    --color-ink-3: var(--dark-color-ink-3);
     --color-plum-pick: var(--dark-color-plum-pick);
     --color-plum-faint: var(--dark-color-plum-faint);
   }

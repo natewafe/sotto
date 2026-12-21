@@ -70,8 +70,14 @@ struct MenuInputs {
     downloaded_models: Vec<(String, String)>,
     locale: String,
     update_checks_enabled: bool,
+    /// Version of an update the app found and is waiting to install, shown as a
+    /// menu line ("Update ready"). Set by the frontend through
+    /// [`set_pending_update`].
+    pending_update: Option<String>,
     /// The language submenu, when the selected model has languages to pick.
     language: Option<LanguageMenu>,
+    /// How dictations are written: 0 as spoken, 1 clean up, 2 prompt.
+    style: u8,
 }
 
 /// What the language submenu shows: `(code, name)` entries, with codes as
@@ -118,6 +124,8 @@ struct TrayInner {
     next_seq: u64,
     /// Sequence number of the request that produced `desired`.
     desired_seq: u64,
+    /// See `MenuInputs::pending_update`.
+    pending_update: Option<String>,
 }
 
 /// Tauri managed state owning the tray's desired/applied snapshots.
@@ -134,6 +142,7 @@ impl TrayState {
             icons: HashMap::new(),
             next_seq: 0,
             desired_seq: 0,
+            pending_update: None,
         }))
     }
 
@@ -270,6 +279,13 @@ pub fn update_tray_menu(app: &AppHandle) {
     sync_tray(app);
 }
 
+/// Tells the tray an update is waiting (`Some(version)`) or that there is none
+/// (`None`). The frontend calls this when its update check finds a newer
+/// version, and again when the user installs or dismisses it for good.
+pub fn set_pending_update(app: &AppHandle, version: Option<String>) {
+    sync_tray_with(app, |inner| inner.pending_update = version);
+}
+
 /// Rebuild the menu even if nothing it shows changed: clicking a check item
 /// toggles it natively, so re-picking the active one would leave it unchecked.
 pub fn rebuild_tray_menu(app: &AppHandle) {
@@ -401,7 +417,15 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
             downloaded_models,
             locale: settings.app_language,
             update_checks_enabled: settings.update_checks_enabled,
+            pending_update: app
+                .try_state::<TrayState>()
+                .and_then(|state| state.lock().pending_update.clone()),
             language,
+            style: if settings.prompt_mode_enabled {
+                2
+            } else {
+                u8::from(settings.post_process_enabled)
+            },
         },
     }
 }
@@ -675,6 +699,22 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         })
         .transpose()?;
 
+    // "Update ready" line: clicking opens the window, where the banner has the
+    // Update now button. Every locale shows the English text until translated.
+    let update_line = inputs
+        .pending_update
+        .as_deref()
+        .map(|version| {
+            let template = if strings.update_ready.is_empty() {
+                get_tray_translations(Some("en".to_string())).update_ready
+            } else {
+                strings.update_ready.clone()
+            };
+            let label = template.replace("{{version}}", version);
+            MenuItem::with_id(app, "update_ready", label, true, None::<&str>)
+        })
+        .transpose()?;
+
     // Platform-specific accelerators
     #[cfg(target_os = "macos")]
     let (settings_accelerator, quit_accelerator) = (Some("Cmd+,"), Some("Cmd+Q"));
@@ -691,6 +731,13 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         true,
         settings_accelerator,
     )?;
+    // Locales that haven't translated the key yet get English, not a blank item.
+    let how_to_use_label = if strings.how_to_use.is_empty() {
+        get_tray_translations(Some("en".to_string())).how_to_use
+    } else {
+        strings.how_to_use.clone()
+    };
+    let how_to_use_i = MenuItem::with_id(app, "how_to_use", &how_to_use_label, true, None::<&str>)?;
     let check_updates_i = MenuItem::with_id(
         app,
         "check_updates",
@@ -719,6 +766,7 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &separator()?,
                 &copy_last_transcript_i,
                 &separator()?,
+                &how_to_use_i,
                 &settings_i,
                 &check_updates_i,
                 &separator()?,
@@ -751,6 +799,42 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
             None::<&str>,
         )?;
 
+        // Style: As spoken / Clean up / Prompt (a missing translation falls
+        // back to English rather than a blank entry).
+        let english = get_tray_translations(Some("en".to_string()));
+        let label = |own: &String, fallback: &String| {
+            if own.is_empty() {
+                fallback.clone()
+            } else {
+                own.clone()
+            }
+        };
+        let style_name = [
+            label(&strings.style_spoken, &english.style_spoken),
+            label(&strings.style_clean, &english.style_clean),
+            label(&strings.style_prompt, &english.style_prompt),
+        ];
+        let style_submenu = Submenu::with_id(
+            app,
+            "style_submenu",
+            format!(
+                "{} ({})",
+                label(&strings.style, &english.style),
+                style_name[usize::from(inputs.style).min(2)]
+            ),
+            !inputs.models_locked,
+        )?;
+        for (n, key) in ["spoken", "clean", "prompt"].iter().enumerate() {
+            style_submenu.append(&CheckMenuItem::with_id(
+                app,
+                format!("style_select:{key}"),
+                &style_name[n],
+                true,
+                usize::from(inputs.style) == n,
+                None::<&str>,
+            )?)?;
+        }
+
         let menu = Menu::with_items(
             app,
             &[
@@ -759,8 +843,10 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &copy_last_transcript_i,
                 &separator()?,
                 &model_submenu,
+                &style_submenu,
                 &unload_model_i,
                 &separator()?,
+                &how_to_use_i,
                 &settings_i,
                 &check_updates_i,
                 &separator()?,
@@ -795,6 +881,10 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
     }
     if let Some(notice_item) = notice_line {
         menu.insert(&notice_item, position)?;
+        position += 1;
+    }
+    if let Some(update_item) = update_line {
+        menu.insert(&update_item, position)?;
         position += 1;
     }
     if position > 2 {
@@ -1074,7 +1164,9 @@ mod tests {
             downloaded_models: vec![("small".to_string(), "Small".to_string())],
             locale: "en".to_string(),
             update_checks_enabled: true,
+            pending_update: None,
             language: None,
+            style: 0,
         }
     }
 

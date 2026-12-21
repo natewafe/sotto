@@ -383,6 +383,14 @@ async changeAppendTrailingSpaceSetting(enabled: boolean) : Promise<Result<null, 
     else return { status: "error", error: e  as any };
 }
 },
+async changeSpokenEditsSetting(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_spoken_edits_setting", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeLazyStreamCloseSetting(enabled: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_lazy_stream_close_setting", { enabled }) };
@@ -581,6 +589,13 @@ async isPortable() : Promise<boolean> {
 },
 async isUpdateChecksLocked() : Promise<boolean> {
     return await TAURI_INVOKE("is_update_checks_locked");
+},
+/**
+ * The frontend found a newer version (or cleared it): shows or hides the
+ * "Update ready" line in the tray menu.
+ */
+async setPendingUpdate(version: string | null) : Promise<void> {
+    await TAURI_INVOKE("set_pending_update", { version });
 },
 async getAppDirPath() : Promise<Result<string, string>> {
     try {
@@ -826,6 +841,19 @@ async getWindowsMicrophonePermissionStatus() : Promise<WindowsMicrophonePermissi
 async openMicrophonePrivacySettings() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("open_microphone_privacy_settings") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Opens the macOS System Settings page where `pane` (`accessibility` or
+ * `microphone`) is switched on. Used by the Mac setup step and its
+ * "permission lost" screen.
+ */
+async openMacPrivacyPane(pane: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_mac_privacy_pane", { pane }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1133,7 +1161,8 @@ async getAiCleanupStatus() : Promise<Result<AiCleanupStatus, string>> {
 /**
  * The switch. On means cleanup on this computer: it also selects the local
  * provider (an online service can still be picked on the Post Process page
- * of the default build). Off stops llama-server at once.
+ * of the default build), and turning it off selects the provider that was
+ * chosen before. Off stops llama-server at once.
  */
 async setAiCleanupEnabled(enabled: boolean) : Promise<Result<null, string>> {
     try {
@@ -1173,6 +1202,114 @@ async cancelAiCleanupDownload() : Promise<Result<null, string>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Adds an entry, or replaces the one named `replaces` (an edit, or a rename).
+ */
+async dictionarySaveEntry(entry: DictionaryEntry, replaces: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("dictionary_save_entry", { entry, replaces }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * "Always spell it this way": from History or a dictation. Adds the wrong
+ * form to the right word (new or existing).
+ */
+async dictionaryAlwaysSpell(wrong: string, right: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("dictionary_always_spell", { wrong, right }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dictionaryDeleteEntry(word: string) : Promise<void> {
+    await TAURI_INVOKE("dictionary_delete_entry", { word });
+},
+async dictionarySetOptions(enabled: boolean, starterPack: boolean, spellByVoice: boolean, offerNewWords: boolean) : Promise<void> {
+    await TAURI_INVOKE("dictionary_set_options", { enabled, starterPack, spellByVoice, offerNewWords });
+},
+async dictionaryAcceptSuggestion(word: string) : Promise<boolean> {
+    return await TAURI_INVOKE("dictionary_accept_suggestion", { word });
+},
+async dictionaryDismissSuggestion(word: string) : Promise<void> {
+    await TAURI_INVOKE("dictionary_dismiss_suggestion", { word });
+},
+/**
+ * The forms of an entry that are ordinary words: the page warns before saving.
+ */
+async dictionaryRiskyForms(entry: DictionaryEntry) : Promise<string[]> {
+    return await TAURI_INVOKE("dictionary_risky_forms", { entry });
+},
+/**
+ * The words in the "AI tools" starter pack, for the page to show.
+ */
+async dictionaryStarterPack() : Promise<DictionaryEntry[]> {
+    return await TAURI_INVOKE("dictionary_starter_pack");
+},
+/**
+ * Imports the contents of a text or CSV file the user picked.
+ */
+async dictionaryImport(fileName: string, content: string) : Promise<Result<ImportSummary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("dictionary_import", { fileName, content }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The dictionary as the text of a `.txt` or `.csv` file.
+ */
+async dictionaryExport(csv: boolean) : Promise<string> {
+    return await TAURI_INVOKE("dictionary_export", { csv });
+},
+/**
+ * "Try it": what a dictation would come out as, spelled fixes included.
+ */
+async dictionaryTry(text: string) : Promise<string> {
+    return await TAURI_INVOKE("dictionary_try", { text });
+},
+async getPromptModeStatus() : Promise<Result<PromptModeStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_prompt_mode_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Turns Prompt mode on or off. Turning it on needs the model on this
+ * computer: the page asks first and downloads it, then calls this.
+ */
+async setPromptMode(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_prompt_mode", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setPromptModeTrigger(enabled: boolean) : Promise<void> {
+    await TAURI_INVOKE("set_prompt_mode_trigger", { enabled });
+},
+/**
+ * Downloads Prompt mode's model (the page has asked, and shown size and
+ * licence). `Ok(false)` when cancelled.
+ */
+async downloadPromptModel() : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("download_prompt_model") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelPromptModelDownload() : Promise<void> {
+    await TAURI_INVOKE("cancel_prompt_model_download");
 },
 async getActiveNotices() : Promise<Notice[]> {
     return await TAURI_INVOKE("get_active_notices");
@@ -1306,7 +1443,17 @@ spoken_languages?: string[]; overlay_position?: OverlayPosition; debug_mode?: bo
  * AI cleanup model on this computer: `auto` (picked by computer
  * strength) or an id from `managers::llm_server::MODELS`.
  */
-ai_cleanup_model?: string; ai_cleanup_previous_provider?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; 
+ai_cleanup_model?: string; 
+/**
+ * The provider that was selected before the AI cleanup switch chose
+ * "This computer", so turning the switch off can put it back.
+ */
+ai_cleanup_previous_provider?: string | null; mute_while_recording?: boolean; append_trailing_space?: boolean; 
+/**
+ * Spoken edits such as "scratch that" are applied by fixed rules, with
+ * or without AI cleanup (`cleanup_rules`).
+ */
+spoken_edits?: boolean; app_language?: string; theme?: Theme; experimental_enabled?: boolean; lazy_stream_close?: boolean; 
 /**
  * Experimental, macOS only: move a Bluetooth headset (AirPods) to this
  * Mac while recording, so its microphone does not return silence while
@@ -1318,7 +1465,35 @@ airpods_mode?: boolean; keyboard_implementation?: KeyboardImplementation; show_t
  * after the target app actually reads the transcript, instead of after a
  * fixed delay. See `paste_tx`. macOS and Windows only.
  */
-reliable_paste?: boolean; typing_tool?: TypingTool; external_script_path?: string | null; filler_word_removal_enabled?: boolean; custom_filler_words?: string[] | null; 
+reliable_paste?: boolean; typing_tool?: TypingTool; external_script_path?: string | null; filler_word_removal_enabled?: boolean; 
+/**
+ * Spell names and terms the user's way; see `dictionary/mod.rs`.
+ */
+dictionary_enabled?: boolean; dictionary_entries?: DictionaryEntry[]; 
+/**
+ * The optional "AI tools" starter pack.
+ */
+dictionary_starter_pack?: boolean; 
+/**
+ * "No, it's spelled C L A U D E" fixes the word just said.
+ */
+dictionary_spell_by_voice?: boolean; 
+/**
+ * After a spelled fix, offer once to remember the word.
+ */
+dictionary_offer_new_words?: boolean; 
+/**
+ * Words offered but not yet kept or dismissed.
+ */
+dictionary_suggestions?: DictionaryEntry[]; 
+/**
+ * Rewrite every dictation into a clear prompt for an AI assistant.
+ */
+prompt_mode_enabled?: boolean; 
+/**
+ * Saying "prompt mode ..." first turns it on for that dictation.
+ */
+prompt_mode_spoken_trigger?: boolean; custom_filler_words?: string[] | null; 
 /**
  * Fresh installs default from the OS locale; existing stores are migrated
  * in `apply_settings_migrations`.
@@ -1387,6 +1562,22 @@ export type ChineseScript =
 "traditional_hk"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
+/**
+ * One dictionary entry, as stored in settings.
+ */
+export type DictionaryEntry = { 
+/**
+ * The right spelling.
+ */
+word: string; 
+/**
+ * Wrong spellings or sounds the speech model produces for it.
+ */
+sounds_like?: string[]; 
+/**
+ * An entry can be paused without deleting it.
+ */
+enabled?: boolean }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
 /**
@@ -1411,6 +1602,7 @@ export type ImplementationChangeResult = { success: boolean;
  * List of binding IDs that were reset to defaults due to incompatibility
  */
 reset_bindings: string[] }
+export type ImportSummary = { added: number; skipped: number }
 export type KeyboardDiagnosticReport = { secure_input_enabled: boolean; culprit_pid: number | null; culprit_name: string | null; 
 /**
  * Counts only — key identity is deliberately never captured.
@@ -1517,7 +1709,11 @@ detail: string | null }
 /**
  * The frontend maps each code to its text in `src/lib/notices.ts`.
  */
-export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedElevated" | "NoMicrophone" | "MicrophoneSilent" | "MicPermissionDenied" | "RecordingFailed" | "ModelLoadFailed" | "NoModelSelected" | "PostProcessFailed" | "FileTranscriptionFailed" | "FilePostProcessFailed" | 
+export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedElevated" | 
+/**
+ * macOS Accessibility is off for Sotto (the text is on the clipboard).
+ */
+"AccessibilityLost" | "NoMicrophone" | "MicrophoneSilent" | "MicPermissionDenied" | "RecordingFailed" | "ModelLoadFailed" | "NoModelSelected" | "PostProcessFailed" | "FileTranscriptionFailed" | "FilePostProcessFailed" | 
 /**
  * Local AI cleanup was still loading when the dictation ended.
  */
@@ -1533,7 +1729,21 @@ export type NoticeCode = "TranscriptionFailed" | "PasteFailed" | "PasteBlockedEl
 /**
  * Local AI cleanup can't run (detail: why).
  */
-"AiCleanupUnavailable"
+"AiCleanupUnavailable" | 
+/**
+ * A long dictation was typed as spoken, all or in part: too long for the
+ * model, or its time ran out before every part was cleaned.
+ */
+"AiCleanupTooLong" | 
+/**
+ * Prompt mode could not rewrite this dictation, so its words were typed
+ * as spoken (detail: why).
+ */
+"PromptModeFallback" | 
+/**
+ * The talk key could not be claimed, usually because another app uses it.
+ */
+"ShortcutInUse"
 export type NoticeLevel = 
 /**
  * Nothing came out, or Handy can't do its job.
@@ -1583,6 +1793,18 @@ export type PostProcessApiFormat =
  */
 "anthropic"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; supports_structured_output?: boolean; api_format?: PostProcessApiFormat }
+/**
+ * What the Style setting shows about Prompt mode.
+ */
+export type PromptModeStatus = { enabled: boolean; spoken_trigger: boolean; runtime_available: boolean; 
+/**
+ * The model Prompt mode needs, and whether it is on this computer.
+ */
+model: AiCleanupModelInfo; downloading: boolean; 
+/**
+ * The model's licence, shown before it is downloaded.
+ */
+license: string; model_name: string }
 /**
  * Recording phase events for windows that follow along (onboarding's Try it).
  */

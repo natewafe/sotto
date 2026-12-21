@@ -130,6 +130,19 @@ impl HistoryManager {
             debug!("Created recordings directory: {:?}", recordings_dir);
         }
 
+        // The History page plays recordings through the asset protocol, whose
+        // configured scope is empty: only this folder (wherever it is, also in
+        // portable mode) is opened to it, not the whole disk.
+        {
+            use tauri::Manager;
+            if let Err(e) = app_handle
+                .asset_protocol_scope()
+                .allow_directory(&recordings_dir, false)
+            {
+                warn!("Could not allow the recordings folder for playback: {e}");
+            }
+        }
+
         let manager = Self {
             app_handle: app_handle.clone(),
             recordings_dir,

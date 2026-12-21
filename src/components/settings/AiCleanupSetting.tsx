@@ -130,9 +130,9 @@ export const AiCleanupSetting: React.FC<{
             {t("settings.aiCleanup.runtimeMissing")}
           </Alert>
         ) : (
-          !downloading && <p className="text-mid-gray">{statusLine()}</p>
+          !downloading && <p className="text-xs text-ink-3">{statusLine()}</p>
         )}
-        <p className="text-xs text-mid-gray">
+        <p className="text-xs text-ink-3">
           {t("settings.aiCleanup.breakNote")}
         </p>
 
@@ -144,7 +144,7 @@ export const AiCleanupSetting: React.FC<{
               })}
             </p>
             {model.id.startsWith("openwhispr-") && (
-              <p className="text-xs text-mid-gray">
+              <p className="text-xs text-ink-3">
                 {t("settings.aiCleanup.licence")}{" "}
                 <button
                   type="button"

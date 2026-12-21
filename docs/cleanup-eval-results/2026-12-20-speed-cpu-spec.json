@@ -1,0 +1,57 @@
+{
+  "args": {
+    "server": "llama-server (b13492)",
+    "model": "openwhispr-text-edit-0.8b-v1-Q8_0.gguf",
+    "device": "cpu",
+    "spec": true,
+    "parallel": 1,
+    "ctx": 4096,
+    "part_words": 0,
+    "repeat": 1,
+    "lengths": "5,15,40,100,300",
+    "threads": 0
+  },
+  "load_s": 2.1777012000093237,
+  "rows": [
+    {
+      "words": 5,
+      "parts": 1,
+      "first_s": 0.557,
+      "warm_median_s": 0.291,
+      "warm_min_s": 0.291,
+      "cut_off": false
+    },
+    {
+      "words": 15,
+      "parts": 1,
+      "first_s": 0.788,
+      "warm_median_s": 0.402,
+      "warm_min_s": 0.402,
+      "cut_off": false
+    },
+    {
+      "words": 40,
+      "parts": 1,
+      "first_s": 0.731,
+      "warm_median_s": 0.687,
+      "warm_min_s": 0.687,
+      "cut_off": false
+    },
+    {
+      "words": 100,
+      "parts": 1,
+      "first_s": 2.174,
+      "warm_median_s": 2.485,
+      "warm_min_s": 2.485,
+      "cut_off": false
+    },
+    {
+      "words": 300,
+      "parts": 1,
+      "first_s": 4.866,
+      "warm_median_s": 4.598,
+      "warm_min_s": 4.598,
+      "cut_off": false
+    }
+  ]
+}

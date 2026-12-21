@@ -28,6 +28,8 @@ export interface NotifyOptions {
    * key. Without one it's a click's result, and ends with its toast.
    */
   key?: string;
+  /** Keeps it from popping up (the screen already says the same thing). */
+  quiet?: boolean;
 }
 
 // The one place the frontend handles notices. A new one pops up as a toast.
@@ -101,7 +103,7 @@ export const useNoticeStore = create<NoticeStore>()((set, get) => ({
     if (!changed) set({ notices });
   },
 
-  notify: ({ title, detail, level = "error", action, key }) =>
+  notify: ({ title, detail, level = "error", action, key, quiet }) =>
     set(({ local, toasts, panelOpen }) => {
       // The same failure twice is one row.
       const id = key ?? `${title}|${detail ?? ""}`;
@@ -110,7 +112,7 @@ export const useNoticeStore = create<NoticeStore>()((set, get) => ({
           { id, level, title, detail, action, kept: key !== undefined },
           ...local.filter((notice) => notice.id !== id),
         ],
-        toasts: panelOpen ? toasts : [...new Set([...toasts, id])],
+        toasts: panelOpen || quiet ? toasts : [...new Set([...toasts, id])],
       };
     }),
 

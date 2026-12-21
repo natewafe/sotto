@@ -4,10 +4,10 @@ import { getVersion } from "@tauri-apps/api/app";
 import { SettingsGroup } from "../../ui/SettingsGroup";
 import { SettingContainer } from "../../ui/SettingContainer";
 import { AppDataDirectory } from "../AppDataDirectory";
-import { AppLanguageSelector } from "../AppLanguageSelector";
-import { ThemeSelector } from "../ThemeSelector";
 import { LogDirectory } from "../debug";
 import { StudentAbout } from "./StudentAbout";
+import { UpdateSettings } from "../../update-checker/UpdateSettings";
+import { isStudentEdition } from "@/lib/edition";
 
 export const AboutSettings: React.FC = () => {
   const { t } = useTranslation();
@@ -20,7 +20,6 @@ export const AboutSettings: React.FC = () => {
         setVersion(appVersion);
       } catch (error) {
         console.error("Failed to get app version:", error);
-        setVersion("0.1.2");
       }
     };
 
@@ -29,23 +28,27 @@ export const AboutSettings: React.FC = () => {
 
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
+      <h1 className="sr-only">{t("sidebar.about")}</h1>
       <SettingsGroup title={t("settings.about.title")}>
-        <AppLanguageSelector descriptionMode="tooltip" grouped={true} />
-        <ThemeSelector descriptionMode="tooltip" grouped={true} />
         <SettingContainer
           title={t("settings.about.version.title")}
           description={t("settings.about.version.description")}
+          descriptionMode="inline"
           grouped={true}
         >
           {/* eslint-disable-next-line i18next/no-literal-string */}
           <span className="text-sm font-mono">v{version}</span>
         </SettingContainer>
+      </SettingsGroup>
 
+      {isStudentEdition && <UpdateSettings />}
+
+      <StudentAbout />
+
+      <SettingsGroup title={t("about.filesGroup")}>
         <AppDataDirectory descriptionMode="tooltip" grouped={true} />
         <LogDirectory grouped={true} />
       </SettingsGroup>
-
-      <StudentAbout />
 
       <SettingsGroup title={t("settings.about.acknowledgments.title")}>
         <SettingContainer

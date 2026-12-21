@@ -1,6 +1,6 @@
 [package]
 name = "handy"
-version = "0.10.3"
+version = "0.11.0"
 description = "Sotto: private, on-device dictation (based on Handy by CJ Pais)"
 authors = ["cjpais"]
 edition = "2021"
@@ -127,6 +127,9 @@ windows = { version = "0.61.3", features = [
   "Win32_UI_WindowsAndMessaging",
 ] }
 winreg = "0.55"
+# Already in the tree through the clipboard plugin. Used directly to mark the
+# transcript so Windows clipboard history and cloud clipboard skip it.
+arboard = { version = "3.6.1", default-features = false }
 
 # Whisper backend per Windows arch. x86_64 ships the Vulkan GPU backend and
 # keeps the dynamic-backends posture (loadable per-ISA CPU modules + Vulkan),

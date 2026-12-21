@@ -1,0 +1,88 @@
+name: security
+
+# Dependency advisories (Rust and JavaScript) and CodeQL code scanning.
+# Third-party actions are pinned to full commit SHAs; Dependabot keeps them fresh.
+on:
+  push:
+    branches: [main, ci/security]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # weekly, Monday 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cargo-audit:
+    name: cargo audit (RustSec)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-audit
+      # Fails on known vulnerabilities; "unmaintained" notices are printed only.
+      - name: cargo audit
+        working-directory: src-tauri
+        run: cargo audit
+
+  bun-audit:
+    name: bun audit (npm advisories)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.3.12"
+      # Fails on any NEW high or critical advisory in the app's dependencies.
+      # Known ones are listed below with why they don't reach users; remove a
+      # line once the package is upgraded. (docs/security-audit.md has details.)
+      #   vite/rollup/postcss/nanoid/picomatch/source-map-js: build tools only;
+      #     nothing from them runs inside the installed app, and the dev server
+      #     is never run with --host.
+      #   zod GHSA-mrhx-c7xc-m3w5: needs attacker-sized input; the app only
+      #     validates its own settings. Fixed in zod 4 (a major upgrade).
+      - name: bun audit (app dependencies, high and up)
+        run: >-
+          bun audit --prod --audit-level=high
+          --ignore=GHSA-28wg-ghj8-5hjv --ignore=GHSA-2v37-7h3g-55p8
+          --ignore=GHSA-xwg4-73v4-xw9w --ignore=GHSA-c2c7-rcm5-vvqj
+          --ignore=GHSA-6g55-p6wh-862q --ignore=GHSA-r28c-9q8g-f849
+          --ignore=GHSA-mw96-cpmx-2vgc --ignore=GHSA-68fv-2mgg-jv7q
+          --ignore=GHSA-p9ff-h696-f583 --ignore=GHSA-587h-7wmj-h5pm
+          --ignore=GHSA-p4f5-76q4-ffq7 --ignore=GHSA-mrhx-c7xc-m3w5
+      - name: bun audit (all dependencies, report only)
+        run: bun audit || true
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, rust, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"

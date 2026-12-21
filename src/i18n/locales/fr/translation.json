@@ -2,6 +2,7 @@
   "tray": {
     "settings": "Paramètres...",
     "checkUpdates": "Rechercher des mises à jour...",
+    "updateReady": "Sotto {{version}} is ready: update now",
     "copyLastTranscript": "Copier la dernière transcription",
     "unloadModel": "Décharger le modèle",
     "model": "Modèle",
@@ -10,22 +11,32 @@
     "secureInputWarning": "⚠ Raccourcis bloqués par Secure Input",
     "language": "Langue",
     "autoLanguage": "Automatique",
-    "otherLanguages": "Autres langues"
+    "otherLanguages": "Autres langues",
+    "style": "Style",
+    "styleSpoken": "As spoken",
+    "styleClean": "Clean up",
+    "stylePrompt": "Prompt",
+    "howToUse": "How to use Sotto"
   },
   "sidebar": {
     "general": "Général",
+    "voice": "My Voice",
     "models": "Modèles",
     "advanced": "Avancé",
     "postProcessing": "Post-traitement",
     "history": "Historique",
     "debug": "Débogage",
-    "about": "À propos"
+    "about": "À propos",
+    "home": "Home",
+    "help": "How to use",
+    "dictionary": "Dictionary",
+    "label": "Sotto pages"
   },
   "onboarding": {
     "customModelDescription": "Non officiellement pris en charge",
     "migration": {
       "title": "Vos modèles doivent être mis à jour",
-      "description": "Handy utilise désormais un nouveau type de modèle. Téléchargez la nouvelle version pour continuer à transcrire. Les anciennes versions seront supprimées.",
+      "description": "Sotto utilise désormais un nouveau type de modèle. Téléchargez la nouvelle version pour continuer à transcrire. Les anciennes versions seront supprimées.",
       "replaces": "Remplace {{name}}",
       "oldFormat": "Ancien format",
       "failed": "Échec du téléchargement",
@@ -62,11 +73,11 @@
     "permissions": {
       "microphone": {
         "name": "Microphone",
-        "why": "Pour que Handy puisse vous entendre. L'audio est converti en texte sur cet ordinateur et n'est jamais envoyé ailleurs."
+        "why": "Pour que Sotto puisse vous entendre. L'audio est converti en texte sur cet ordinateur et n'est jamais envoyé ailleurs."
       },
       "accessibility": {
         "name": "Accessibilité",
-        "why": "Pour que votre raccourci fonctionne dans toutes les apps et que Handy puisse saisir le texte là où se trouve votre curseur."
+        "why": "Pour que votre raccourci fonctionne dans toutes les apps et que Sotto puisse saisir le texte là où se trouve votre curseur."
       },
       "errors": {
         "checkFailed": "Échec de la vérification des autorisations. Veuillez réessayer.",
@@ -80,12 +91,41 @@
       "openSettings": "Ouvrir les réglages",
       "allowed": "Autorisé",
       "waiting": "En attente",
-      "turnOnMac": "Activez Handy dans Réglages Système, puis revenez ici.",
+      "turnOnMac": "Activez Sotto dans Réglages Système, puis revenez ici.",
       "turnOnWindows": "Activez l'accès au microphone dans les Paramètres Windows, puis revenez ici.",
       "hintBoth": "Autorisez les deux pour continuer",
       "hintMicrophone": "Autorisez le microphone pour continuer",
       "welcomeBack": "Content de vous revoir. On reprend là où vous en étiez.",
-      "relaunch": "Le raccourci ne répond pas après ça ? <relaunch>Relancez Handy</relaunch> et vous reviendrez directement ici."
+      "relaunch": "Le raccourci ne répond pas après ça ? <relaunch>Relancez Sotto</relaunch> et vous reviendrez directement ici."
+    },
+    "macSetup": {
+      "title": "Two permissions, then you're set",
+      "subtitle": "Your Mac asks before an app can listen to you or type for you. Sotto does neither until you say yes here.",
+      "lostTitle": "Sotto needs a permission back",
+      "lostSubtitle": "macOS switched one off. That can happen after an update. Turn it back on and you can carry on dictating.",
+      "hint": "Allow both to continue",
+      "microphone": {
+        "name": "Microphone",
+        "why": "So Sotto can hear you. Your voice is turned into text on this Mac and never uploaded.",
+        "steps": "In System Settings, switch on Sotto next to Microphone. Then come back here."
+      },
+      "accessibility": {
+        "name": "Accessibility",
+        "why": "So Sotto can type the text where your cursor is, and notice your talk key in every app.",
+        "steps": "In System Settings, switch on Sotto next to Accessibility. Then come back here."
+      },
+      "allow": "Allow",
+      "allowed": "Allowed",
+      "waiting": "Waiting for you",
+      "openSettings": "Open System Settings",
+      "notInList": "Sotto isn't in the list?",
+      "help": {
+        "title": "If Sotto is missing, or on but not working",
+        "add": "Click +, pick Sotto in Applications, switch it on.",
+        "reset": "Already on but still waiting (common after an update)? Select Sotto, click −, then add it again with +.",
+        "quit": "Still stuck? Quit Sotto from its menu bar icon and open it again."
+      },
+      "relaunch": "Talk key not responding after this? <relaunch>Quit and reopen Sotto</relaunch> and you'll land right back here."
     },
     "shell": {
       "back": "Retour",
@@ -96,11 +136,11 @@
       "title": "Parlez au lieu de taper, dans n'importe quelle app",
       "subtitle": "Choisissez les langues que vous allez dicter",
       "languagesLabel": "Langues",
-      "noMatch": "Aucune langue ne correspond à « {{query}} ». Les modèles de Handy couvrent environ 100 langues ; d'autres sont disponibles dans les paramètres.",
+      "noMatch": "Aucune langue ne correspond à « {{query}} ». Les modèles de Sotto couvrent environ 100 langues ; d'autres sont disponibles dans les paramètres.",
       "appLanguage": "Langue de l'app",
       "menusIn": "Menus en <b>{{language}}</b>",
       "chinese": {
-        "question": "Vous parlez {{languages}}. Quels caractères Handy doit-il écrire ?",
+        "question": "Vous parlez {{languages}}. Quels caractères Sotto doit-il écrire ?",
         "label": "Caractères chinois",
         "zh-Hans": "Simplifié",
         "zh-Hant": "Taïwan",
@@ -170,7 +210,7 @@
     },
     "try": {
       "title": "À vous de jouer !",
-      "subtitle": "Handy est dans le coin pour vous guider",
+      "subtitle": "Sotto est dans le coin pour vous guider",
       "noteLabel": "Note",
       "placeholder": "Nouvelle note",
       "hold": "Maintenez <keys/> et parlez.",
@@ -198,14 +238,14 @@
     },
     "done": {
       "title": "Tout est prêt",
-      "subMac": "Handy est maintenant dans votre barre des menus. Maintenez ou appuyez sur <keys/> dans n'importe quelle app pour parler.",
-      "subTray": "Handy est maintenant dans votre zone de notification. Maintenez ou appuyez sur <keys/> dans n'importe quelle app pour parler.",
+      "subMac": "Sotto est maintenant dans votre barre des menus. Maintenez ou appuyez sur <keys/> dans n'importe quelle app pour parler.",
+      "subTray": "Sotto est maintenant dans votre zone de notification. Maintenez ou appuyez sur <keys/> dans n'importe quelle app pour parler.",
       "hint": "Vous pourrez modifier tout cela plus tard dans les Paramètres",
       "highFiveLabel": "Tope là",
-      "atLogin": "Lancer Handy à l'ouverture de ma session",
+      "atLogin": "Lancer Sotto à l'ouverture de ma session",
       "finish": "Terminé",
       "panel": {
-        "name": "Handy",
+        "name": "Sotto",
         "ready": "Prêt",
         "languages": "Langues",
         "model": "Modèle vocal",
@@ -321,7 +361,8 @@
     "modelUnloaded": "Modèle Déchargé",
     "noModelDownloadRequired": "Aucun Modèle - Téléchargement Requis",
     "downloadSpeed": "{{speed}} Mo/s",
-    "lockedWhileTranscribing": "Vous pourrez changer de modèle une fois la transcription terminée dans l'Historique."
+    "lockedWhileTranscribing": "Vous pourrez changer de modèle une fois la transcription terminée dans l'Historique.",
+    "prefix": "Speech model:"
   },
   "settings": {
     "modelSettings": {
@@ -330,7 +371,7 @@
     "general": {
       "title": "Général",
       "shortcut": {
-        "title": "Raccourcis Handy",
+        "title": "Raccourcis Sotto",
         "description": "Configurer les raccourcis clavier pour déclencher l'enregistrement de la reconnaissance vocale",
         "loading": "Chargement des raccourcis...",
         "none": "Aucun raccourci configuré",
@@ -372,7 +413,7 @@
       },
       "preferredLanguages": {
         "title": "Langues préférées",
-        "description": "Les langues que vous parlez. Handy s'en sert pour recommander des modèles.",
+        "description": "Les langues que vous parlez. Sotto s'en sert pour recommander des modèles.",
         "noMatch": "Aucune langue ne correspond à « {{query}} »",
         "weak": "Aucun modèle ne reconnaît bien {{languages}} pour l'instant."
       },
@@ -389,7 +430,8 @@
           "push_to_talk": "Enregistre tant que le raccourci est maintenu",
           "toggle": "Appuyez sur le raccourci pour démarrer l'enregistrement, appuyez à nouveau pour arrêter"
         }
-      }
+      },
+      "appGroup": "Sotto"
     },
     "models": {
       "title": "Modèles",
@@ -399,17 +441,17 @@
         "fits": "Pour vos langues",
         "untested": "Non testés"
       },
-      "untestedNote": "Non testés avec Handy. Ils peuvent être plus lents ou faire plus d'erreurs.",
+      "untestedNote": "Non testés avec Sotto. Ils peuvent être plus lents ou faire plus d'erreurs.",
       "untestedHidden_one": "{{count}} autre modèle n'est pas adapté à la dictée. Utilisez la recherche pour le trouver.",
       "untestedHidden_other": "{{count}} autres modèles ne sont pas adaptés à la dictée. Utilisez la recherche pour en trouver un.",
-      "emptyYours": "Aucun modèle pour l'instant. Choisissez-en un ci-dessous : il se télécharge, puis Handy l'utilise.",
+      "emptyYours": "Aucun modèle pour l'instant. Choisissez-en un ci-dessous : il se télécharge, puis Sotto l'utilise.",
       "showMore": "Afficher {{count}} de plus",
       "showFewer": "Afficher moins",
       "download": "Télécharger et utiliser",
       "downloadingThenUse": "{{percent}} % sur {{total}}, puis bascule",
       "loading": "Chargement…",
       "deleteAsk": "Supprimer {{name}} ? Cela libère {{size}}.",
-      "deleteAskActive": "Supprimer {{name}} ? Handy ne pourra plus transcrire tant que vous n'en aurez pas choisi un autre.",
+      "deleteAskActive": "Supprimer {{name}} ? Sotto ne pourra plus transcrire tant que vous n'en aurez pas choisi un autre.",
       "cancel": "Annuler",
       "deleteModel": "Supprimer {{name}}",
       "cancelDownload": "Arrêter le téléchargement de {{name}}",
@@ -423,14 +465,14 @@
         "marks": "? n'a pas encore été mesuré. — ne comprend pas cette langue."
       },
       "retiredNotice": {
-        "title": "Les anciens modèles ne fonctionnent plus avec Handy",
+        "title": "Les anciens modèles ne fonctionnent plus avec Sotto",
         "description": "Ils occupent {{size}} sur votre ordinateur.",
         "delete": "Supprimer les modèles",
         "deleteFailed": "Certains anciens modèles n'ont pas pu être supprimés. Consultez le journal pour plus de détails."
       },
       "rescan": {
         "label": "Réanalyser",
-        "tooltip": "Réanalyser pour détecter les modèles ajoutés au dossier des modèles ou au cache Hugging Face en dehors de Handy"
+        "tooltip": "Réanalyser pour détecter les modèles ajoutés au dossier des modèles ou au cache Hugging Face en dehors de Sotto"
       }
     },
     "languages": {
@@ -471,7 +513,12 @@
         "output": "Sortie",
         "transcription": "Transcription",
         "history": "Historique",
-        "experimental": "Expérimental"
+        "experimental": "Expérimental",
+        "audio": "Microphone"
+      },
+      "spokenEdits": {
+        "label": "Spoken Edits",
+        "description": "Say \"scratch that\" to remove your last sentence, or \"scratch all of that\" to start again. Works with AI cleanup on or off."
       },
       "experimentalToggle": {
         "label": "Fonctionnalités Expérimentales",
@@ -497,16 +544,16 @@
       "startHidden": {
         "label": "Démarrer masqué",
         "description": "Démarrer sans ouvrir la fenêtre.",
-        "needsTray": "Nécessite l'icône de la zone de notification. Sans elle, fermer la fenêtre quitte Handy."
+        "needsTray": "Nécessite l'icône de la zone de notification. Sans elle, fermer la fenêtre quitte Sotto."
       },
       "autostart": {
         "label": "Lancer au démarrage",
-        "description": "Démarrer automatiquement Handy lorsque vous vous connectez à votre ordinateur."
+        "description": "Démarrer automatiquement Sotto lorsque vous vous connectez à votre ordinateur."
       },
       "showTrayIcon": {
         "label": "Afficher l'icône de la barre",
-        "description": "Afficher l'icône de Handy dans la zone de notification. Si elle est désactivée, fermer la fenêtre quitte Handy.",
-        "descriptionMacos": "Afficher l'icône de Handy dans la barre des menus. Si elle est désactivée, Handy reste dans le Dock."
+        "description": "Afficher l'icône de Sotto dans la zone de notification. Si elle est désactivée, fermer la fenêtre quitte Sotto.",
+        "descriptionMacos": "Afficher l'icône de Sotto dans la barre des menus. Si elle est désactivée, Sotto reste dans le Dock."
       },
       "overlay": {
         "style": {
@@ -743,9 +790,9 @@
       },
       "updateChecks": {
         "label": "Vérifier les mises à jour",
-        "description": "Vérifier automatiquement les nouvelles versions de Handy",
+        "description": "Vérifier automatiquement les nouvelles versions de Sotto",
         "lockedDescription": "Désactivé par la configuration système (HANDY_DISABLE_UPDATER)",
-        "lockedDescriptionStudent": "Updates are switched off in this version of Handy"
+        "lockedDescriptionStudent": "Updates are switched off in this version of Sotto"
       },
       "whatsNewPreview": {
         "title": "Aperçu des nouveautés",
@@ -850,7 +897,7 @@
       },
       "keyboardDiagnostic": {
         "title": "Diagnostic du clavier",
-        "description": "Vérifie si les événements clavier atteignent Handy. Seul le nombre d'événements est enregistré, jamais les touches sur lesquelles vous appuyez.",
+        "description": "Vérifie si les événements clavier atteignent Sotto. Seul le nombre d'événements est enregistré, jamais les touches sur lesquelles vous appuyez.",
         "run": "Lancer un diagnostic de 10 s",
         "running": "Écoute en cours… appuyez plusieurs fois sur votre raccourci (par ex. Option+Space)",
         "secureInputLabel": "Secure Input",
@@ -864,7 +911,7 @@
         "mouse": "Souris",
         "verdictBlocked": "Secure Input bloque les événements clavier : les raccourcis contenant une touche normale ne peuvent pas fonctionner tant que ce n'est pas résolu.",
         "verdictSuspicious": "Des événements de modificateurs sont arrivés, mais aucun événement de touche : quelque chose supprime les touches alors que Secure Input est signalé comme désactivé. Merci de le signaler sur GitHub.",
-        "verdictOk": "Les événements clavier atteignent Handy normalement.",
+        "verdictOk": "Les événements clavier atteignent Sotto normalement.",
         "verdictNoEvents": "Aucun événement capturé : avez-vous appuyé sur des touches pendant le test ?",
         "failed": "Échec du diagnostic : {{error}}"
       }
@@ -873,22 +920,22 @@
       "title": "À propos",
       "version": {
         "title": "Version",
-        "description": "Version actuelle de Handy"
+        "description": "Version actuelle de Sotto"
       },
       "whatsNewUpdates": {
         "label": "Afficher les nouveautés",
-        "description": "Afficher les notes de version après les mises à jour de Handy"
+        "description": "Afficher les notes de version après les mises à jour de Sotto"
       },
       "appDataDirectory": {
         "title": "Emplacement des données de l'application",
-        "description": "Emplacement où Handy stocke ses données"
+        "description": "Emplacement où Sotto stocke ses données"
       },
       "acknowledgments": {
         "title": "Remerciements",
         "ggml": {
           "title": "ggml",
           "description": "Inférence haute performance du modèle de reconnaissance vocale automatique Whisper d'OpenAI",
-          "details": "Handy utilise ggml pour un traitement rapide et local de la parole en texte. Merci au travail incroyable de Georgi Gerganov et des contributeurs."
+          "details": "Sotto utilise ggml pour un traitement rapide et local de la parole en texte. Merci au travail incroyable de Georgi Gerganov et des contributeurs."
         }
       }
     },
@@ -937,7 +984,7 @@
     "portableUpdateBrowseButton": "Ouvrir GitHub Releases"
   },
   "whatsNew": {
-    "title": "Nouveautés de Handy v{{version}}"
+    "title": "Nouveautés de Sotto v{{version}}"
   },
   "common": {
     "playbackPosition": "Position de lecture",
@@ -964,7 +1011,7 @@
     "microphoneSilentTitle": "Le microphone est muet",
     "microphoneSilent": "Votre microphone n'envoie que du silence. Vérifiez qu'il n'est pas coupé, ou choisissez un autre microphone dans Paramètres.",
     "recordingFailedTitle": "Échec de l'enregistrement",
-    "modelLoadFailed": "Handy n'a pas pu charger ce modèle. Réessayez ou choisissez-en un autre.",
+    "modelLoadFailed": "Sotto n'a pas pu charger ce modèle. Réessayez ou choisissez-en un autre.",
     "modelLoadFailedTitle": "Échec du chargement du modèle",
     "noModelSelected": "Téléchargez ou choisissez un modèle dans Paramètres > Modèles.",
     "noModelSelectedTitle": "Aucun modèle sélectionné",
@@ -972,7 +1019,9 @@
     "pasteFailedTitle": "Échec du collage du texte",
     "pasteFailed": "Le texte n'a pas pu être collé dans l'application active.",
     "pasteBlockedElevatedTitle": "Collage bloqué par une app admin",
-    "pasteBlockedElevated": "L'application active s'exécute en tant qu'administrateur, Handy ne peut donc pas y coller de texte. Vous pouvez copier la transcription depuis Historique.",
+    "pasteBlockedElevated": "L'application active s'exécute en tant qu'administrateur, Sotto ne peut donc pas y coller de texte. Vous pouvez copier la transcription depuis Historique.",
+    "accessibilityLostTitle": "Allow Sotto to Type",
+    "accessibilityLost": "macOS has switched off Sotto's permission to type for you, so your text is on the clipboard: press Cmd+V to paste it. Open Sotto and follow the steps to turn the permission back on.",
     "postProcessFailedTitle": "Collé sans post-traitement",
     "postProcessFailed": "Le post-traitement n'a pas abouti, la transcription a donc été collée telle quelle.",
     "filePostProcessFailedTitle": "Transcrit sans post-traitement",
@@ -985,23 +1034,35 @@
     "aiCleanupTooSlow": "AI cleanup took too long, so your words were typed as you said them.",
     "aiCleanupSkippedTitle": "AI Cleanup Skipped",
     "aiCleanupSkipped": "The AI changed too much, so your words were typed as you said them.",
+    "promptModeFallbackTitle": "Prompt Mode Skipped",
+    "promptModeFallback": "Prompt mode could not rewrite this one, so your words were typed as you said them.",
+    "aiCleanupTooLongTitle": "Too Long for AI Cleanup",
+    "aiCleanupTooLong": "This was too long to clean up in time, so all or part of it was typed as you said it.",
     "aiCleanupUnavailableTitle": "AI Cleanup Not Working",
-    "aiCleanupUnavailable": "Your words were typed as you said them. Open Settings to check AI cleanup."
+    "aiCleanupUnavailable": "Your words were typed as you said them. Open Settings to check AI cleanup.",
+    "shortcutInUseTitle": "Talk Key Is Taken",
+    "shortcutInUse": "Another app is already using your talk key, so Sotto cannot hear it. Open Settings and choose a different talk key."
   },
   "notices": {
     "errorOne": "{{n}} erreur",
     "errorMany": "{{n}} erreurs",
     "warningOne": "{{n}} avertissement",
     "warningMany": "{{n}} avertissements",
-    "errorsAndWarnings": "{{errors}}, {{warnings}}"
+    "errorsAndWarnings": "{{errors}}, {{warnings}}",
+    "actions": {
+      "openSettings": "Open Settings",
+      "openHistory": "Open History",
+      "openModels": "Open Speech models",
+      "openMicSettings": "Open microphone settings"
+    }
   },
   "appLanguage": {
     "title": "Langue de l'application",
-    "description": "Changer la langue de l'interface de Handy"
+    "description": "Changer la langue de l'interface de Sotto"
   },
   "theme": {
     "title": "Thème de l'application",
-    "description": "Choisissez si Handy suit le thème du système ou reste clair ou sombre",
+    "description": "Choisissez si Sotto suit le thème du système ou reste clair ou sombre",
     "options": {
       "system": "Système",
       "light": "Clair",
@@ -1011,7 +1072,8 @@
   "overlay": {
     "transcribing": "Transcription...",
     "processing": "Traitement...",
-    "loadingModel": "Chargement du modèle..."
+    "loadingModel": "Chargement du modèle...",
+    "listening": "Listening"
   },
   "secureInput": {
     "blockedWithCulprit_one": "{{name}} bloque peut-être 1 raccourci",
@@ -1023,6 +1085,92 @@
     "learnMore": "Comment résoudre ce problème",
     "recorderBlocked": "Impossible d'enregistrer un raccourci pour le moment : Secure Input de macOS bloque les événements clavier. Résolvez d'abord l'avertissement Secure Input.",
     "dismiss": "Ignorer"
+  },
+  "voiceSetup": {
+    "title": "My Voice",
+    "lead": "Read each sentence aloud so the app can learn to tell your voice from other people's. This does not retrain or change anything, and every recording stays on this computer.",
+    "progress": "{{done}} of {{total}} sentences saved",
+    "timeLeft_one": "About {{count}} minute left",
+    "timeLeft_other": "About {{count}} minutes left",
+    "roundCount": "{{done}}/{{total}}",
+    "roundOf": "Round {{number}} of {{count}}",
+    "sentenceOf": "{{round}} · sentence {{index}} of {{count}}",
+    "sentenceLabel": "Sentence {{index}}",
+    "rounds": {
+      "normal": {
+        "name": "Normal voice",
+        "title": "Your normal voice",
+        "body": "Speak the way you do when you dictate: your usual volume, your usual pace, at your usual distance from the computer."
+      },
+      "quiet": {
+        "name": "Quiet voice",
+        "title": "Your quiet voice",
+        "body": "Speak softly, as you would with someone asleep in the next room. Your voice is still on: this is not a whisper yet. Stay at your usual distance from the computer."
+      },
+      "whisper": {
+        "name": "Whisper",
+        "title": "A true whisper",
+        "body": "A true whisper has no voice in it at all, only breath shaped into words.",
+        "tips": {
+          "throat": "Rest a hand on your throat. If you feel a buzz, your voice is still on. Let it go until there is none.",
+          "distance": "Do not lean in. Stay at your usual distance, so the app learns your whisper the way it will really hear it.",
+          "pace": "Take your time. Whispered words come out slower, and that is fine."
+        }
+      }
+    },
+    "startRound": "Start this round",
+    "record": "Record",
+    "done": "Done",
+    "cancel": "Cancel",
+    "tryAgain": "Try again",
+    "keepAnyway": "Keep it anyway",
+    "resume": "Continue where I left off",
+    "hints": {
+      "space": "or press Space",
+      "ready": "Press Space, read the sentence aloud, then press Space again.",
+      "recording": "Press Space when you finish the sentence.",
+      "alreadySaved": "This sentence is saved. Record it again only if you want to replace it."
+    },
+    "state": {
+      "starting": "Opening the microphone…",
+      "recording": "Recording, {{seconds}} s",
+      "checking": "Checking the recording…",
+      "saved": "Saved"
+    },
+    "issues": {
+      "silent": "No sound came from the microphone. Check that the right microphone is chosen under General, then try again.",
+      "too_short": "That was too short. Press Record, read the whole sentence, then press Done.",
+      "too_quiet": "That was hard to hear. Speak a little louder or sit a little closer, then try again.",
+      "too_quiet_whisper": "That whisper was too faint to pick up. Whisper a little more firmly, at your usual distance.",
+      "clipped": "That was too loud for the microphone and the sound distorted. Speak a little softer or sit a little further back.",
+      "wrong_length": "The length does not fit this sentence. Read it once, from the first word to the last."
+    },
+    "errors": {
+      "bad_request": "That sentence is not part of this setup. Pick another one.",
+      "busy": "The microphone is in use by a dictation. Finish it, then try again.",
+      "microphone": "The microphone could not be opened. Check it under General, then try again.",
+      "no_take": "That recording ran too long and was dropped. Try again.",
+      "cancelled": "That recording was cancelled and not saved. Try again.",
+      "storage": "The recording could not be saved to this computer's disk.",
+      "internal": "Something went wrong. Try again."
+    },
+    "finished": {
+      "title": "You're done. All three rounds are saved.",
+      "saved": "{{total}} recordings are saved on this computer for your voice profile.",
+      "savedCapture": "{{total}} recordings are saved on this computer: {{profile}} for your voice profile, the rest as test clips for the build.",
+      "purpose": "What they are for: the voice lock, which will use them to tell your voice from other people's. That part is not built yet, so dictation does not change today. No model was trained and nothing was sent anywhere.",
+      "body": "Pick any numbered sentence above if you want to record it again."
+    },
+    "check": {
+      "label": "Second script",
+      "offer": "One more recording helps: a second script of 20 new sentences in each of the three voices, about 9 minutes. It checks the fixes made from your first recordings on clips nothing was tuned on.",
+      "start": "Record the second script",
+      "resume": "Continue the second script",
+      "done": "The second script is saved too.",
+      "finishedTitle": "You're done. The second script is saved.",
+      "finishedBody": "{{total}} new recordings are saved on this computer. They are only used to check accuracy.",
+      "back": "Show the first script"
+    }
   },
   "student": {
     "welcome": {
@@ -1071,7 +1219,14 @@
       "finish": "Finish",
       "skip": "Skip",
       "later": "You can change all of this later in Settings.",
-      "skipHint": "Not sure? Keep Standard. You can switch later in Settings."
+      "skipHint": "Not sure? Keep Standard. You can switch later in Settings.",
+      "meterLabel": "Your microphone",
+      "meterHint": "Hold the keys and talk. This bar moves when Sotto hears you.",
+      "deadTitle": "Sotto cannot hear you.",
+      "deadSub": "Check that your microphone is not muted, or choose a different one:",
+      "stuckTitle": "Nothing happens when you press the keys?",
+      "stuckBody": "Click inside the box first, then hold the keys. Another app may already use these keys. If so, go back and choose different ones.",
+      "stuckButton": "Choose different keys"
     },
     "allSet": {
       "title": "You're all set",
@@ -1080,6 +1235,260 @@
       "howEnd": ", talk, let go.",
       "where": "Sotto lives by the clock: click the small ^ arrow if you cannot see it.",
       "autostart": "Start Sotto when I turn on my laptop"
+    },
+    "modelName": "{{name}} speech model"
+  },
+  "home": {
+    "status": {
+      "ready": "Ready",
+      "listening": "Listening...",
+      "working": "Typing your words...",
+      "noModel": "Almost ready"
+    },
+    "noModel": {
+      "body": "Sotto needs a speech model before it can type your words. It is a one-time download.",
+      "button": "Get a speech model"
+    },
+    "how": {
+      "before": "Click where you want to type. Hold",
+      "after": ", talk, then let go.",
+      "tap": "You can also tap the key once to keep talking hands-free. Tap it again to stop."
+    },
+    "summary": "Speech model: {{model}}. AI cleanup: {{cleanup}}.",
+    "on": "on",
+    "off": "off",
+    "changeSettings": "Change settings",
+    "recent": {
+      "title": "Your last dictations",
+      "seeAll": "See all in History",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyLabel": "Copy: {{text}}",
+      "empty": {
+        "before": "Nothing yet. Click in any text box, hold",
+        "after": ", and say something. It will show up here."
+      }
+    },
+    "tip": {
+      "title": "Tip",
+      "another": "Another tip"
+    },
+    "tips": {
+      "tapToTalk": "Tap your talk key once to keep talking hands-free. Tap it again when you are done.",
+      "cancel": "Changed your mind halfway? Press Escape while you talk and nothing is typed.",
+      "history": "Every dictation is saved in History. If words did not land in an app, copy them from there.",
+      "cleanup": "AI cleanup takes out \"um\" and \"uh\" and follows corrections like \"Tuesday, actually Wednesday\". Turn it on in Settings.",
+      "tray": "Sotto lives by the clock. Click its icon to open this window, or right-click it to copy your last dictation.",
+      "microphone": "Using a headset? Pick it under Settings, Microphone and sounds, so Sotto listens to the right one.",
+      "private": "Your voice never leaves this computer. Once set up, Sotto works with no internet."
+    },
+    "help": {
+      "before": "Stuck or curious? Read",
+      "link": "How to use Sotto",
+      "after": "."
+    }
+  },
+  "help": {
+    "title": "How to use Sotto",
+    "intro": "Sotto types what you say, in any app. Here is everything you need.",
+    "first": {
+      "title": "Your first dictation",
+      "step1": "Click where you want the words to go, for example a chat box or a document.",
+      "step2before": "Hold your talk key,",
+      "step2after": "and say what you want to type.",
+      "step3": "Let go of the key. Your words appear a moment later.",
+      "where": "It works in almost any app: chat, documents, email, your browser. If the words do not appear, open History. They are saved there."
+    },
+    "holdTap": {
+      "title": "Hold or tap",
+      "holdLead": "Hold.",
+      "hold": "Press and hold the talk key, talk, and let go when you are done.",
+      "tapLead": "Tap.",
+      "tap": "Tap the key once and Sotto keeps listening, even after you let go. Tap it again when you are finished.",
+      "cancelLead": "Cancel.",
+      "cancel": "Press Escape (or your own cancel key) while talking to throw the recording away. Nothing is typed.",
+      "change": "Change the talk key or how it works"
+    },
+    "cleanup": {
+      "title": "AI cleanup (optional)",
+      "what": "AI cleanup tidies your words before they are typed. It takes out \"um\" and \"uh\", fixes punctuation and follows corrections like \"Tuesday, actually Wednesday\". When it is off, your words are typed exactly as you said them.",
+      "download": "The first time you turn it on, Sotto asks before it downloads the AI model (812 MB). After that it runs on this computer with no internet. The first dictation after a long break can take a few seconds longer.",
+      "turnOn": "Choose Clean up under Style in Settings"
+    },
+    "takeBack": {
+      "title": "Taking words back",
+      "rules": "Changed your mind? Say \"scratch that\" as its own sentence and Sotto leaves out the sentence before it. Say \"scratch all of that\" to leave out everything before it. This works even when AI cleanup is off.",
+      "cleanup": "With Clean up chosen as your Style, Sotto also follows everyday corrections such as \"no wait\", \"no no no\", \"I mean\", \"make that\", \"sorry\" and \"wait, don't say that\". \"Meet at five, no wait, six\" is typed as \"Meet at six.\" If Sotto is not sure, it types your words as you said them.",
+      "change": "Turn Spoken Edits on or off in Settings"
+    },
+    "dictionary": {
+      "title": "Dictionary: names spelled right",
+      "what": "Add a word to the Dictionary with how it should be spelled and what the speech model hears instead, for example Claude, heard as \"clawed\". Sotto then fixes it in every dictation, even after AI cleanup. Add whole phrases such as \"cloud code\", not everyday words on their own.",
+      "spell": "Or spell it out loud right after the word: \"no, it's spelled K U B E R N E T E S\", \"spell that C-L-A-U-D-E\" or \"that's Claude with a C\". Sotto fixes that dictation and offers to remember the word. In History, \"Always spell it this way\" does the same.",
+      "open": "Open the Dictionary"
+    },
+    "prompt": {
+      "title": "Prompt mode: talk to an AI assistant",
+      "what": "Prompt mode turns what you say into a clear, well-organised request for an AI assistant such as ChatGPT or Claude: what you want, what it should know, and what the answer should look like.",
+      "how": "Choose Prompt under Style in Settings, or start one dictation with the words \"prompt mode\". The first time, Sotto asks before it downloads its AI model (1.3 GB). It handles up to 500 words.",
+      "check": "It is a small AI model, so it can miss or add a detail. Sotto checks each rewrite and types your own words if it seems to drop or add something, but read the result before you send it."
+    },
+    "updates": {
+      "title": "Updates",
+      "how": "Sotto checks GitHub for a new version a few seconds after it starts, and every six hours while it runs. When one is ready, a bar at the top of this window says so: press Update now, and Sotto installs it and restarts. Later hides the bar until Sotto next starts.",
+      "control": "In About, under Updates, you can check now or turn automatic checks off. Sotto checks every update's signature before it installs it, and never goes back to an older version."
+    },
+    "where": {
+      "title": "Where is Sotto?",
+      "icon": "Sotto keeps running by the clock at the bottom of the screen. If you cannot see its icon, click the small arrow (^) there. Click the icon to open this window. Right-click it for more choices.",
+      "close": "Closing this window does not quit Sotto. It keeps listening for your talk key. To quit for good, right-click the icon and choose Quit."
+    },
+    "fix": {
+      "title": "If something does not work",
+      "nothingTyped": {
+        "q": "I talked, but nothing appeared",
+        "a": "Click inside the box where you want the words first, then hold the key. If nothing appears, open History: your words are saved there and you can press Copy."
+      },
+      "noMic": {
+        "q": "Sotto cannot find a microphone",
+        "a": "Plug in a microphone or headset, then open Settings and pick it under Microphone and sounds. Laptops have a built-in one: check it is not switched off in your computer's sound settings."
+      },
+      "micBlocked": {
+        "q": "The microphone is blocked",
+        "a": "Open your computer's privacy settings, find Microphone, and allow microphone access (on Windows also turn on \"Let desktop apps access your microphone\"). Then try again."
+      },
+      "keyDoesNothing": {
+        "q": "I press the talk key and nothing happens",
+        "a": "Another app may be using the same keys. Open Settings and choose a different talk key. Check that Sotto is running (look for its icon by the clock). Apps that run as administrator can stop Sotto from seeing your keys while they are in front."
+      },
+      "noModel": {
+        "q": "It says there is no speech model",
+        "a": "Open Speech models and download Standard, or Light if your computer is slow. You only need the internet for this one download."
+      },
+      "pasteBlocked": {
+        "q": "My words do not go into one particular app",
+        "a": "Some apps, for example ones running as administrator, do not let Sotto type into them. Your words are saved in History: press Copy there and paste them yourself."
+      },
+      "slow": {
+        "q": "It is slow to type my words",
+        "a": "Open Speech models and choose Light, which is much faster on older laptops. If AI cleanup is on, switching it off also makes each dictation faster."
+      }
+    },
+    "privacy": {
+      "title": "Your privacy",
+      "body": "Your voice is turned into words on this computer and nothing is uploaded. Sotto only needs the internet to download its speech model once, and the AI cleanup model if you turn that on."
+    },
+    "report": "Report a problem",
+    "reportNote": "Opens GitHub in your browser. Please do not include anything private."
+  },
+  "about": {
+    "group": "About Sotto",
+    "filesGroup": "Files",
+    "report": {
+      "title": "Report a problem",
+      "description": "Something wrong or confusing? Tell us on GitHub. Please do not include anything private.",
+      "button": "Report a problem"
+    },
+    "project": {
+      "title": "Sotto on GitHub",
+      "description": "The code, the downloads and the licence.",
+      "button": "Open GitHub"
+    },
+    "credit": {
+      "title": "Credit",
+      "button": "See the original project"
+    },
+    "licences": {
+      "title": "Licences",
+      "description": "The licence for Handy and for every library and model Sotto uses.",
+      "show": "Show licences",
+      "hide": "Hide licences",
+      "error": "Could not open the licence file. It should sit next to Sotto in its install folder ({{file}})."
+    }
+  },
+  "dictionary": {
+    "title": "Dictionary",
+    "enable": "Spell my words my way",
+    "enableDescription": "Names and terms you add are always spelled the way you want, in every dictation. This runs on your computer only.",
+    "byVoice": "Fix a word by spelling it",
+    "byVoiceDescription": "Right after a word, say \"no, it's spelled C L A U D E\" or \"spell that C-L-A-U-D-E\". Sotto fixes that word in the same dictation.",
+    "offers": "Offer to remember spelled words",
+    "offersDescription": "After you spell a word out, Sotto asks once whether to add it to your dictionary. It never blocks your typing.",
+    "starter": "Starter pack: AI tools",
+    "starterDescription": "Spells popular AI and coding names for you, such as {{words}} and more. Switch it off any time.",
+    "suggestionsTitle": "Words Sotto can remember",
+    "suggestionsDescription": "You spelled these out. Add the ones you want.",
+    "suggestionAdd": "Add",
+    "suggestionDismiss": "Not now",
+    "offerTitle": "Add {{word}} to your dictionary?",
+    "offerDetail": "You spelled it out. Sotto heard \"{{heard}}\" and typed \"{{word}}\".",
+    "addTitle": "Add a word",
+    "editTitle": "Change a word",
+    "wordLabel": "Right spelling",
+    "wordPlaceholder": "Claude",
+    "formsLabel": "Sounds like (optional)",
+    "formsPlaceholder": "clawed, claud, cloud code",
+    "formsHelp": "Separate with commas. These are the wrong spellings Sotto should fix.",
+    "risky": "\"{{forms}}\" is also an everyday word. Sotto will change every \"{{forms}}\" you say. If you only mean it in a phrase, type the phrase instead (for example \"cloud code\").",
+    "add": "Add word",
+    "addAnyway": "Add anyway",
+    "save": "Save",
+    "cancel": "Cancel",
+    "listTitle": "Your words ({{count}})",
+    "empty": "No words yet. Add one above, import a file, or switch on the starter pack.",
+    "search": "Search your words",
+    "pause": "Pause",
+    "resume": "Resume",
+    "edit": "Change",
+    "remove": "Remove",
+    "import": "Import a file",
+    "exportText": "Export as text",
+    "exportCsv": "Export as CSV",
+    "imported": "Added {{count}} words to your dictionary.",
+    "tryTitle": "Try it",
+    "tryPlaceholder": "Type something, like: I asked clawed to help",
+    "tryResult": "Sotto would type:",
+    "howTitle": "How it works",
+    "howSpell": "Whole words only, in any capital letters. \"Claude\" fixes \"clawed\" but never changes a word inside another word. Sotto checks your words twice: after it hears you, and again after AI cleanup.",
+    "howTrap": "Careful with everyday words. If \"cloud\" is a sounds-like for Claude, every \"cloud\" you say becomes Claude, even \"the cloud provider\". Add the phrase you really mean instead, like \"cloud code\".",
+    "always": "Always spell it this way",
+    "alwaysWrong": "When Sotto writes",
+    "alwaysRight": "Always write",
+    "alwaysDone": "From now on: {{right}}"
+  },
+  "styles": {
+    "title": "Style",
+    "description": "How your words are written down. You can change it any time.",
+    "example": "Example",
+    "youSay": "You say:",
+    "youGet": "You get:",
+    "runtimeMissing": "This copy of Sotto does not include the AI engine, so Prompt mode is not available.",
+    "trigger": "Say \"prompt mode\" to use it once",
+    "triggerDescription": "Start a dictation with the words \"prompt mode\" and only that dictation is rewritten as a prompt.",
+    "triggerHint": "Tip: start any dictation with \"prompt mode\" to rewrite just that one as a prompt.",
+    "private": "Everything runs on your computer. Nothing is sent anywhere.",
+    "spoken": {
+      "name": "As spoken",
+      "short": "Your words, untouched",
+      "explain": "Sotto types exactly what it heard, apart from your dictionary and Spoken Edits (\"scratch that\").",
+      "before": "um so I think we should uh meet on friday no wait thursday",
+      "after": "um so I think we should uh meet on friday no wait thursday"
+    },
+    "clean": {
+      "name": "Clean up",
+      "short": "Fillers and take-backs removed",
+      "explain": "AI cleanup removes ums and repeats and keeps only what you meant when you take something back.",
+      "before": "um so I think we should uh meet on friday no wait thursday",
+      "after": "I think we should meet on Thursday."
+    },
+    "prompt": {
+      "name": "Prompt",
+      "short": "A clear prompt for an AI assistant",
+      "explain": "Turns what you say into a clear, well-organised prompt for an AI assistant and removes the rambling. It is checked before it is typed: if it seems to drop or add something, your own words are typed instead. Read it before you send it.",
+      "before": "um so I'm building a react app and I need a login form with email and password uh validate the email and the password has to be at least eight characters no redux just hooks",
+      "after": "Goal: Write a login form component.\n\nContext: I'm building a React app.\n\nRequirements:\n- Fields for email and password.\n- Validate the email, and require a password of at least eight characters.\n- Use hooks only, no Redux.",
+      "downloadNeeded": "Prompt mode needs a language model on your computer ({{size}}). Download it now?",
+      "licence": "Model: {{model}}. Licence: {{licence}}. It runs only on your computer."
     }
   }
 }

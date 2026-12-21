@@ -232,6 +232,11 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({ onError }) => {
         <ModelStatusButton
           status={getDisplayStatus()}
           displayText={getModelDisplayText()}
+          prefix={
+            ["ready", "unloaded"].includes(getDisplayStatus()) && currentModel
+              ? t("modelSelector.prefix")
+              : undefined
+          }
           isDropdownOpen={showModelDropdown}
           busy={modelsLocked}
           onClick={() => setShowModelDropdown(!showModelDropdown)}

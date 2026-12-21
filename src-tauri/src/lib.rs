@@ -6,9 +6,13 @@ pub mod audio_toolkit;
 mod autostart;
 mod catalog;
 mod chinese_script;
+#[cfg(test)]
+mod cleanup_eval;
+mod cleanup_rules;
 pub mod cli;
 mod clipboard;
 mod commands;
+mod dictionary;
 mod edition;
 // build.rs's student-build guard, compiled here so `cargo test` checks it.
 #[cfg(test)]
@@ -22,6 +26,7 @@ mod language_detection;
 mod languages;
 mod llm_client;
 mod local_cleanup;
+mod mac_access;
 mod managers;
 mod memory;
 mod notices;
@@ -31,9 +36,12 @@ pub mod portable;
 #[cfg(target_os = "linux")]
 mod primary_selection;
 mod secure_input;
+#[cfg(test)]
+mod security_config;
 mod settings;
 mod shortcut;
 mod signal_handle;
+mod styles;
 mod system_languages;
 mod transcription_coordinator;
 mod transcription_hook;
@@ -301,11 +309,16 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             "settings" => {
                 show_main_window(app);
             }
+            "how_to_use" => {
+                // Opens the window on the How to use page.
+                show_main_window(app);
+                let _ = app.emit("navigate-section", "help");
+            }
             "secure_input_warning" => {
                 // Full explanation lives in the settings-window banner
                 show_main_window(app);
             }
-            "notice" => {
+            "notice" | "update_ready" => {
                 show_main_window(app);
             }
             "check_updates" => {
@@ -358,6 +371,14 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                     }
                     tray::update_tray_menu(&app_clone);
                 });
+            }
+            id if id.starts_with("style_select:") => {
+                let style = id.strip_prefix("style_select:").unwrap().to_string();
+                if !commands::styles::apply_style_from_tray(app, &style) {
+                    // The style needs a download: ask first, in the window.
+                    show_main_window(app);
+                }
+                tray::rebuild_tray_menu(app);
             }
             id if id.starts_with("language_select:") => {
                 let language = id.strip_prefix("language_select:").unwrap().to_string();
@@ -418,6 +439,14 @@ fn trigger_update_check(app: AppHandle) -> Result<(), String> {
     app.emit("check-for-updates", ())
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// The frontend found a newer version (or cleared it): shows or hides the
+/// "Update ready" line in the tray menu.
+#[tauri::command]
+#[specta::specta]
+fn set_pending_update(app: AppHandle, version: Option<String>) {
+    tray::set_pending_update(&app, version);
 }
 
 /// Whether `--no-tray` was passed; the settings page then treats the tray as off.
@@ -752,6 +781,7 @@ pub fn run(cli_args: CliArgs) {
             shortcut::resume_all_bindings,
             shortcut::change_mute_while_recording_setting,
             shortcut::change_append_trailing_space_setting,
+            shortcut::change_spoken_edits_setting,
             shortcut::change_lazy_stream_close_setting,
             shortcut::change_vad_enabled_setting,
             shortcut::change_long_form_chunking_setting,
@@ -778,6 +808,7 @@ pub fn run(cli_args: CliArgs) {
             commands::cancel_operation,
             commands::is_portable,
             commands::is_update_checks_locked,
+            set_pending_update,
             commands::get_app_dir_path,
             commands::get_app_settings,
             commands::get_default_settings,
@@ -808,6 +839,7 @@ pub fn run(cli_args: CliArgs) {
             commands::audio::get_microphone_mode,
             commands::audio::get_windows_microphone_permission_status,
             commands::audio::open_microphone_privacy_settings,
+            commands::audio::open_mac_privacy_pane,
             commands::audio::get_available_microphones,
             commands::audio::set_selected_microphone,
             commands::audio::get_selected_microphone,
@@ -849,6 +881,22 @@ pub fn run(cli_args: CliArgs) {
             commands::ai_cleanup::set_ai_cleanup_model,
             commands::ai_cleanup::download_ai_cleanup_model,
             commands::ai_cleanup::cancel_ai_cleanup_download,
+            commands::dictionary::dictionary_save_entry,
+            commands::dictionary::dictionary_always_spell,
+            commands::dictionary::dictionary_delete_entry,
+            commands::dictionary::dictionary_set_options,
+            commands::dictionary::dictionary_accept_suggestion,
+            commands::dictionary::dictionary_dismiss_suggestion,
+            commands::dictionary::dictionary_risky_forms,
+            commands::dictionary::dictionary_starter_pack,
+            commands::dictionary::dictionary_import,
+            commands::dictionary::dictionary_export,
+            commands::dictionary::dictionary_try,
+            commands::styles::get_prompt_mode_status,
+            commands::styles::set_prompt_mode,
+            commands::styles::set_prompt_mode_trigger,
+            commands::styles::download_prompt_model,
+            commands::styles::cancel_prompt_model_download,
             notices::get_active_notices,
             notices::dismiss_notice,
             notices::dismiss_overlay_notice,

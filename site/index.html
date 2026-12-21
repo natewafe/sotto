@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sotto: private dictation for Windows and Mac</title>
+    <meta
+      name="description"
+      content="Hold a key, talk, and your words appear as text in any app. Runs on your own computer. No account, nothing sent away. Free download for Windows and Mac."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect x='32' y='32' width='448' height='448' rx='116' fill='%23faa2ca'/%3E%3Cpath d='M342 188C318 142 176 138 176 212C176 284 340 236 340 312C340 388 190 384 168 330' fill='none' stroke='%23fff' stroke-width='54' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --bg: #fbfbfb;
+        --text: #0f0f0f;
+        --muted: #5d5a5c;
+        --line: #e4e1e3;
+        --wash: #f3f1f2;
+        --pink: #faa2ca;
+        --pink-strong: #da5893;
+        --on-pink: #2a1721;
+        --stroke: #382731;
+        --radius: 18px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #2c2b29;
+          --text: #fbfbfb;
+          --muted: #b9b5b7;
+          --line: #46433f;
+          --wash: #363431;
+          --pink: #f28cbb;
+          --pink-strong: #f28cbb;
+          --on-pink: #2a1721;
+          --stroke: #fbfbfb;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        overflow-x: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          17px/1.55 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: inherit;
+      }
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 0 22px;
+      }
+      header {
+        padding: 26px 0 0;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header svg {
+        width: 38px;
+        height: 38px;
+        flex: none;
+      }
+      header b {
+        font-size: 22px;
+        letter-spacing: -0.01em;
+      }
+      header nav {
+        margin-left: auto;
+        display: flex;
+        gap: 18px;
+        font-size: 15px;
+      }
+      header nav a {
+        color: var(--muted);
+        text-decoration: none;
+      }
+      header nav a:hover {
+        color: var(--text);
+      }
+      .hero {
+        padding: 56px 0 30px;
+        text-align: center;
+      }
+      .hero h1 {
+        font-size: clamp(34px, 6vw, 58px);
+        line-height: 1.08;
+        margin: 0 0 16px;
+        letter-spacing: -0.025em;
+      }
+      .hero h1 span {
+        background: linear-gradient(90deg, var(--pink-strong), var(--pink));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .hero p.lead {
+        font-size: clamp(18px, 2.4vw, 21px);
+        color: var(--muted);
+        max-width: 640px;
+        margin: 0 auto;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin: 38px 0 8px;
+      }
+      @media (max-width: 520px) {
+        header nav {
+          display: none;
+        }
+      }
+      @media (max-width: 720px) {
+        .cards {
+          grid-template-columns: 1fr;
+        }
+      }
+      .card {
+        border: 1.5px solid var(--line);
+        border-radius: var(--radius);
+        padding: 26px 24px 22px;
+        background: var(--wash);
+        position: relative;
+        text-align: center;
+      }
+      .card h2 {
+        margin: 0 0 4px;
+        font-size: 20px;
+      }
+      .card .sub {
+        margin: 0 0 18px;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      .btn {
+        display: block;
+        width: 100%;
+        padding: 17px 18px;
+        border-radius: 14px;
+        background: var(--pink);
+        color: var(--on-pink);
+        font-weight: 700;
+        font-size: 20px;
+        text-decoration: none;
+        border: 0;
+        transition:
+          transform 0.12s,
+          box-shadow 0.12s;
+      }
+      .btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 8px 24px color-mix(in srgb, var(--pink) 45%, transparent);
+      }
+      .btn:focus-visible,
+      a:focus-visible {
+        outline: 3px solid var(--pink-strong);
+        outline-offset: 3px;
+      }
+      .btn small {
+        display: block;
+        font-weight: 500;
+        font-size: 13.5px;
+        opacity: 0.8;
+        margin-top: 2px;
+      }
+      .alt {
+        margin: 14px 0 0;
+        font-size: 14.5px;
+        color: var(--muted);
+      }
+      .alt a {
+        font-weight: 600;
+        color: var(--text);
+      }
+      .hint {
+        margin: 10px 0 0;
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+      .badge {
+        display: none;
+        position: absolute;
+        top: -12px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--stroke);
+        color: var(--bg);
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 3px 12px;
+        border-radius: 99px;
+        white-space: nowrap;
+      }
+      html[data-os="windows"] #card-windows,
+      html[data-os="mac"] #card-mac {
+        border-color: var(--pink-strong);
+        background: color-mix(in srgb, var(--pink) 14%, var(--bg));
+      }
+      html[data-os="windows"] #card-windows .badge,
+      html[data-os="mac"] #card-mac .badge {
+        display: block;
+      }
+      .mobile-note {
+        display: none;
+        margin: 0 0 6px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        background: var(--wash);
+        color: var(--muted);
+        font-size: 15px;
+        text-align: center;
+      }
+      html[data-os="other"] .mobile-note {
+        display: block;
+      }
+      .fine {
+        text-align: center;
+        color: var(--muted);
+        font-size: 14.5px;
+        margin: 12px auto 0;
+        max-width: 640px;
+      }
+      section {
+        padding: 48px 0 0;
+      }
+      section h2.title {
+        font-size: clamp(26px, 4vw, 34px);
+        margin: 0 0 6px;
+        letter-spacing: -0.02em;
+      }
+      section p.intro {
+        margin: 0 0 22px;
+        color: var(--muted);
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+      }
+      @media (max-width: 720px) {
+        .steps {
+          grid-template-columns: 1fr;
+        }
+      }
+      .steps .col {
+        border: 1.5px solid var(--line);
+        border-radius: var(--radius);
+        padding: 22px 22px 8px;
+      }
+      .steps h3 {
+        margin: 0 0 12px;
+        font-size: 19px;
+      }
+      ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: s;
+      }
+      ol li {
+        counter-increment: s;
+        position: relative;
+        padding: 0 0 16px 44px;
+      }
+      ol li::before {
+        content: counter(s);
+        position: absolute;
+        left: 0;
+        top: 1px;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--pink);
+        color: var(--on-pink);
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+      }
+      ol li b {
+        display: block;
+      }
+      ol li span {
+        color: var(--muted);
+        font-size: 15.5px;
+      }
+      .kbd {
+        font-weight: 700;
+        color: var(--text);
+      }
+      .note {
+        border-left: 4px solid var(--pink-strong);
+        background: var(--wash);
+        border-radius: 0 12px 12px 0;
+        padding: 12px 16px;
+        margin: 0 0 16px;
+        font-size: 15.5px;
+      }
+      .note b {
+        color: var(--text);
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+      }
+      @media (max-width: 720px) {
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+      }
+      .box {
+        border: 1.5px solid var(--line);
+        border-radius: var(--radius);
+        padding: 20px 22px;
+      }
+      .box h3 {
+        margin: 0 0 8px;
+        font-size: 18px;
+      }
+      .box p,
+      .box ul {
+        margin: 0;
+        color: var(--muted);
+        font-size: 16px;
+      }
+      .box ul {
+        padding-left: 20px;
+      }
+      .box li {
+        margin: 4px 0;
+      }
+      footer {
+        margin-top: 64px;
+        padding: 26px 0 44px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 14.5px;
+      }
+      footer p {
+        margin: 0 0 8px;
+      }
+      code {
+        background: var(--wash);
+        padding: 1px 6px;
+        border-radius: 6px;
+        font-size: 0.92em;
+      }
+      .tag {
+        display: inline-block;
+        background: var(--wash);
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        padding: 1px 10px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <svg viewBox="0 0 512 512" aria-hidden="true">
+          <rect
+            x="32"
+            y="32"
+            width="448"
+            height="448"
+            rx="116"
+            fill="#faa2ca"
+          />
+          <path
+            d="M342 188C318 142 176 138 176 212C176 284 340 236 340 312C340 388 190 384 168 330"
+            fill="none"
+            stroke="#fff"
+            stroke-width="54"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <b>Sotto</b>
+        <nav>
+          <a href="#install">How to install</a><a href="#faq">Good to know</a
+          ><a href="https://github.com/natewafe/sotto">Code</a>
+        </nav>
+      </header>
+
+      <main>
+        <div class="hero">
+          <h1>Talk. <span>Sotto types.</span></h1>
+          <p class="lead">
+            Hold a key, say what you want to write, let go. Your words appear in
+            whatever app you are using. It all runs on your own computer: no
+            account, and your voice never leaves it.
+          </p>
+        </div>
+
+        <p class="mobile-note">
+          Sotto is a program for Windows and Mac computers. Open this page on
+          your computer to download it.
+        </p>
+
+        <div class="cards" id="download">
+          <div class="card" id="card-windows">
+            <span class="badge">Looks right for your computer</span>
+            <h2>Windows</h2>
+            <p class="sub">Windows 10 or 11, 64-bit</p>
+            <a
+              class="btn"
+              href="https://github.com/natewafe/sotto/releases/latest/download/Sotto-windows-x64-setup.exe"
+              >Install for Windows<small>Sotto-windows-x64-setup.exe</small></a
+            >
+            <p class="hint">
+              Windows will show a warning the first time.
+              <a href="#win-steps">Here is exactly what to click.</a>
+            </p>
+          </div>
+          <div class="card" id="card-mac">
+            <span class="badge">Looks right for your computer</span>
+            <h2>Mac</h2>
+            <p class="sub">macOS 13 or newer</p>
+            <a
+              class="btn"
+              href="https://github.com/natewafe/sotto/releases/latest/download/Sotto-mac-apple-silicon.dmg"
+              >Install for Mac<small>Apple Silicon (M1 or newer)</small></a
+            >
+            <p class="alt">
+              Older Mac with an Intel chip?
+              <a
+                href="https://github.com/natewafe/sotto/releases/latest/download/Sotto-mac-intel.dmg"
+                >Download the Intel version</a
+              >
+            </p>
+            <p class="hint">
+              <b>Which do I have?</b> Apple menu &rarr; About This Mac.
+              &ldquo;Chip: Apple M&hellip;&rdquo; means Apple Silicon.
+              &ldquo;Processor: Intel&hellip;&rdquo; means Intel.
+            </p>
+          </div>
+        </div>
+        <p class="fine">
+          Free. Sotto is not signed with a paid developer certificate (they cost
+          money a free project does not have), so your computer asks you to
+          confirm once. The steps are below, and you can
+          <a
+            href="https://github.com/natewafe/sotto/releases/latest/download/SHA256SUMS.txt"
+            >check the file&rsquo;s checksum</a
+          >.
+        </p>
+
+        <section id="install">
+          <h2 class="title">Install in three steps</h2>
+          <p class="intro">
+            After this, Sotto is a normal app:
+            <span id="where"
+              >find it in the Start menu on Windows, or in Applications and
+              Spotlight on a Mac</span
+            >.
+          </p>
+          <div class="steps">
+            <div class="col" id="win-steps">
+              <h3>On Windows</h3>
+              <ol>
+                <li>
+                  <b>Download and open the installer.</b
+                  ><span
+                    >Double-click <code>Sotto-windows-x64-setup.exe</code> in
+                    your Downloads folder.</span
+                  >
+                </li>
+                <li>
+                  <b>Windows may say &ldquo;Windows protected your PC&rdquo;.</b
+                  ><span
+                    >Click <span class="kbd">More info</span>, then
+                    <span class="kbd">Run anyway</span>. That is normal for a
+                    program without a paid certificate.</span
+                  >
+                </li>
+                <li>
+                  <b>Follow the installer, then open Sotto.</b
+                  ><span
+                    >It starts from the Start menu or Windows search. A short
+                    setup picks your speech model and lets you try it.</span
+                  >
+                </li>
+              </ol>
+              <p class="note">
+                <b>No &ldquo;Run anyway&rdquo; button?</b> Some Windows 11
+                laptops have <i>Smart App Control</i> on. It blocks every
+                unsigned program and gives no way around it. You can turn it off
+                in Windows Security &rarr; App &amp; browser control &rarr;
+                Smart App Control. Windows will not let you turn it back on
+                without reinstalling Windows, so only do this if you are sure.
+              </p>
+            </div>
+            <div class="col" id="mac-steps">
+              <h3>On a Mac</h3>
+              <ol>
+                <li>
+                  <b>Open the downloaded file.</b
+                  ><span
+                    >Double-click the <code>.dmg</code>, then drag
+                    <span class="kbd">Sotto</span> onto
+                    <span class="kbd">Applications</span>.</span
+                  >
+                </li>
+                <li>
+                  <b>Open Sotto once, then allow it.</b
+                  ><span
+                    >macOS says it cannot check Sotto. Click
+                    <span class="kbd">Done</span>. Then open
+                    <span class="kbd"
+                      >System Settings &rarr; Privacy &amp; Security</span
+                    >, scroll to Security, click
+                    <span class="kbd">Open Anyway</span> next to Sotto, and
+                    enter your Mac password.</span
+                  >
+                </li>
+                <li>
+                  <b>Say yes to the microphone.</b
+                  ><span
+                    >Sotto asks for the microphone (to hear you) and
+                    Accessibility (to type where your cursor is). You do the
+                    first-open step only once.</span
+                  >
+                </li>
+              </ol>
+              <p class="note">
+                <b>&ldquo;Sotto is damaged&rdquo;?</b> It is not. macOS says
+                that about any app from the internet without Apple&rsquo;s
+                approval. Open Terminal and run
+                <code
+                  >xattr -dr com.apple.quarantine /Applications/Sotto.app</code
+                >, then open Sotto again.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="faq">
+          <h2 class="title">Good to know</h2>
+          <p class="intro">Short answers to what people ask first.</p>
+          <div class="grid2">
+            <div class="box">
+              <h3>What downloads the first time</h3>
+              <ul>
+                <li>
+                  <b>A speech model, about 740 MB.</b> Sotto needs it to
+                  understand you. A smaller &ldquo;Light&rdquo; one is offered
+                  for slower computers.
+                </li>
+                <li>
+                  <b>AI cleanup, about 812 MB, only if you turn it on.</b> It
+                  removes &ldquo;um&rdquo; and fixes punctuation, also on your
+                  computer.
+                </li>
+              </ul>
+              <p style="margin-top: 8px">
+                Do it on good Wi-Fi. After that Sotto works offline.
+              </p>
+            </div>
+            <div class="box">
+              <h3>Privacy</h3>
+              <p>
+                Your voice and your text stay on your computer. There is no
+                account and no tracking. Two things use the internet: the
+                one-time model downloads, and a small check for a newer version
+                of Sotto, which only asks github.com for a version file and
+                sends nothing about you. You can turn that check off in
+                Settings.
+              </p>
+            </div>
+            <div class="box">
+              <h3>What you need</h3>
+              <ul>
+                <li>Windows 10 or 11 (64-bit), or macOS 13 or newer</li>
+                <li>A microphone (the built-in one is fine)</li>
+                <li>
+                  About 2 GB of free disk space once both models are downloaded
+                </li>
+              </ul>
+            </div>
+            <div class="box">
+              <h3>Updates</h3>
+              <p>
+                When a new version is out, Sotto shows a small banner:
+                <b>Update now</b> or <b>Later</b>. You can also look any time in
+                Settings &rarr; About. Updates are checked against a signature,
+                so only the real Sotto can update Sotto.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <p>
+          Sotto is open source (MIT).
+          <a href="https://github.com/natewafe/sotto"
+            >Read the code and report problems on GitHub</a
+          >.
+          <a href="https://github.com/natewafe/sotto/releases">All releases</a>.
+        </p>
+        <p>
+          Sotto is based on
+          <a href="https://github.com/cjpais/Handy">Handy</a> by CJ Pais (MIT
+          licence), with changes by Nathan. It is a separate project with its
+          own name and icon, and is not affiliated with or endorsed by Handy or
+          its author.
+        </p>
+        <p>
+          The optional AI cleanup model (OpenWhispr Text Edit) is AGPL-3.0, for
+          non-commercial use (personal, school, research). Sotto does not bundle
+          it; it is downloaded from its own page when you ask for it. Made for a
+          class; no support is promised.
+        </p>
+      </footer>
+    </div>
+    <script>
+      (function () {
+        var ua = navigator.userAgent || "",
+          p = navigator.platform || "",
+          os = "other";
+        var touch =
+          /iPhone|iPad|iPod|Android/i.test(ua) ||
+          (p === "MacIntel" && navigator.maxTouchPoints > 1);
+        if (!touch) {
+          if (/Win/i.test(p) || /Windows/i.test(ua)) os = "windows";
+          else if (/Mac/i.test(p) || /Macintosh/i.test(ua)) os = "mac";
+        }
+        document.documentElement.setAttribute("data-os", os);
+        // Put the visitor's own system first on small screens.
+        if (os === "mac") {
+          var c = document.getElementById("download"),
+            m = document.getElementById("card-mac");
+          if (c && m && window.matchMedia("(max-width:720px)").matches)
+            c.insertBefore(m, c.firstChild);
+        }
+        var w = document.getElementById("where");
+        if (w && os === "windows")
+          w.textContent =
+            "find it in the Start menu or by typing Sotto in Windows search";
+        if (w && os === "mac")
+          w.textContent =
+            "find it in Applications, or press Command + Space and type Sotto";
+      })();
+    </script>
+  </body>
+</html>

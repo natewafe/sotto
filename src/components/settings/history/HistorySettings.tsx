@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { AlwaysSpellIt } from "../dictionary/AlwaysSpellIt";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { readFile } from "@tauri-apps/plugin-fs";
 import {
@@ -585,6 +586,8 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
           </button>
         )}
       </div>
+
+      {hasTranscription && !retrying && <AlwaysSpellIt />}
 
       {hasAudio && (
         <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />

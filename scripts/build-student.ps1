@@ -22,6 +22,15 @@
 #   5. reads the installer script tauri just generated and checks the app's
 #      DLLs, the name and the identifier are in it; prints the installer path,
 #      size and SHA-256
+#
+# Signed updates: when TAURI_SIGNING_PRIVATE_KEY (and its password) are set, as
+# they are in the release workflow, the build also writes the signed update
+# package next to the installer. Without them the build still works and just
+# skips that file (a normal local build needs no key).
+#
+# Extra Tauri config (JSON text or a file path) can be merged on top with
+# -ExtraConfig. scripts\prove-update.ps1 uses it for its local update test.
+param([string[]]$ExtraConfig = @())
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $tauriDir = Join-Path $repo 'src-tauri'
@@ -96,7 +105,18 @@ try {
     bun install --frozen-lockfile
     if ($LASTEXITCODE -ne 0) { Fail "bun install failed (exit $LASTEXITCODE)" }
   }
-  bun run tauri build --config src-tauri/tauri.student.conf.json
+  $configArgs = @('--config', 'src-tauri/tauri.student.conf.json')
+  $signing = [bool]($env:TAURI_SIGNING_PRIVATE_KEY -or $env:TAURI_SIGNING_PRIVATE_KEY_PATH)
+  if (-not $signing) {
+    Write-Host 'No TAURI_SIGNING_PRIVATE_KEY: building the installer without the signed update package.'
+    # A file, not inline JSON: Windows PowerShell 5.1 strips the quotes from
+    # JSON passed to a native program, and tauri then refuses it.
+    $noUpdater = Join-Path $targetDir 'sotto-no-updater.conf.json'
+    Set-Content -Path $noUpdater -Value '{"bundle":{"createUpdaterArtifacts":false}}' -Encoding ascii
+    $configArgs += @('--config', $noUpdater)
+  }
+  foreach ($extra in $ExtraConfig) { $configArgs += @('--config', $extra) }
+  bun run tauri build @configArgs
   if ($LASTEXITCODE -ne 0) { Fail "tauri build failed (exit $LASTEXITCODE)" }
 
   # ---- 5. checks and report ------------------------------------------------
@@ -119,6 +139,7 @@ try {
     Where-Object { $_.LastWriteTime -ge $started } | Sort-Object LastWriteTime -Descending
   if (-not $installers) { Fail 'No installer .exe was written by this run.' }
   $installer = $installers[0]
+  if ($signing -and -not (Test-Path ($installer.FullName + '.sig'))) { Fail "The signed update file $($installer.Name).sig was not written." }
   $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash
   $elapsed = (Get-Date) - $started
   Write-Host ''

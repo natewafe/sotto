@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Request microphone access to transcribe audio locally</string>
+  <string>Sotto listens while you hold your talk key and turns your voice into text on this Mac. Audio never leaves your computer.</string>
 </dict>
 </plist>

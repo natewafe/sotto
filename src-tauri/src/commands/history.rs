@@ -40,6 +40,12 @@ pub async fn get_audio_file_path(
     history_manager: State<'_, Arc<HistoryManager>>,
     file_name: String,
 ) -> Result<String, String> {
+    // The page asks for a recording by name. Only a bare file name inside the
+    // recordings folder is accepted, so `..\..\secret.txt` or an absolute
+    // path can't turn this into a path to any file on the computer.
+    if !is_recording_file_name(&file_name) {
+        return Err("Invalid file name".to_string());
+    }
     let path = history_manager.get_audio_file_path(&file_name);
     path.to_str()
         .ok_or_else(|| "Invalid file path".to_string())
@@ -138,4 +144,45 @@ pub async fn update_recording_retention_period(
         .map_err(|e| e.to_string())?;
 
     Ok(())
+}
+
+/// Whether `name` is a single plain file name: no folders, no `..`, no drive
+/// or root, nothing Windows would read as a device or stream.
+fn is_recording_file_name(name: &str) -> bool {
+    use std::path::{Component, Path};
+    if name.is_empty() || name.contains(['/', '\\', ':', '\0']) {
+        return false;
+    }
+    let mut parts = Path::new(name).components();
+    matches!(
+        (parts.next(), parts.next()),
+        (Some(Component::Normal(_)), None)
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_recording_file_name;
+
+    #[test]
+    fn recording_names_cannot_leave_the_recordings_folder() {
+        assert!(is_recording_file_name("handy-1734739200.wav"));
+        assert!(is_recording_file_name("file 2.wav"));
+        for bad in [
+            "",
+            ".",
+            "..",
+            "../settings_store.json",
+            "..\\..\\Windows\\win.ini",
+            "sub/clip.wav",
+            "C:\\Windows\\win.ini",
+            "C:win.ini",
+            "/etc/passwd",
+            "\\\\server\\share\\x.wav",
+            "clip.wav:stream",
+            "a\0b",
+        ] {
+            assert!(!is_recording_file_name(bad), "{bad:?} was accepted");
+        }
+    }
 }

@@ -1,0 +1,252 @@
+name: Release
+
+# Builds the public Sotto installers from a clean checkout on GitHub's own
+# machines and (on a version tag) publishes them.
+#
+#   - Push a tag like v0.11.0      -> build, test, publish the GitHub Release.
+#   - Actions -> Release -> Run    -> "dry run": build and test, upload the files
+#                                     as a workflow artifact, publish nothing.
+#
+# Files in the release keep fixed names so download links never change:
+#   Sotto-windows-x64-setup.exe, Sotto-mac-apple-silicon.dmg, Sotto-mac-intel.dmg,
+#   latest.json (read by installed apps), SHA256SUMS.txt.
+
+on:
+  push:
+    tags: ["v*"]
+    # A push to a branch named ci/release* is always a dry run (nothing is
+    # published without a version tag).
+    branches: ["ci/release*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and test only; publish nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  prepare:
+    name: check version and config
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Read the version and check every file agrees
+        id: v
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./scripts/bump-version.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Version numbers disagree.' }
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $publish = ('${{ github.event_name }}' -eq 'push' -and '${{ github.ref_type }}' -eq 'tag')
+          if ($publish -and '${{ github.ref_name }}' -ne "v$version") {
+            throw "Tag ${{ github.ref_name }} does not match the app version v$version."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "publish=$($publish.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          Write-Host "version $version, publish: $publish"
+      - name: Release config is locked down (signed updates, https only)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $conf = Get-Content src-tauri/tauri.student.conf.json -Raw | ConvertFrom-Json
+          $u = $conf.plugins.updater
+          if (-not $u.pubkey -or $u.pubkey.Length -lt 80) { throw 'No updater public key in tauri.student.conf.json.' }
+          if ($u.endpoints.Count -ne 1 -or $u.endpoints[0] -notlike 'https://github.com/natewafe/sotto/releases/*') { throw 'The update address must be one https github.com release URL.' }
+          if ($conf.bundle.createUpdaterArtifacts -ne $true) { throw 'createUpdaterArtifacts must be true.' }
+          foreach ($f in Get-ChildItem src-tauri -Filter 'tauri*.conf.json') {
+            if ((Get-Content $f.FullName -Raw) -match 'dangerousInsecureTransportProtocol') { throw "$($f.Name) allows insecure update transport." }
+          }
+          Write-Host 'ok'
+
+  windows:
+    name: Windows installer
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    env:
+      # A short build folder keeps Windows paths under their length limit.
+      CARGO_TARGET_DIR: D:\t
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: Install Vulkan SDK
+        uses: jakoch/install-vulkan-sdk-action@a1ad645e5ad5074820eecac037d488aa236da65c # v1
+        with:
+          vulkan_version: 1.4.335.0
+          cache: true
+      # No build cache on purpose: a release is always compiled from scratch.
+      - name: Build the installer
+        shell: pwsh
+        # The signing key is only visible to this one step.
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: ./scripts/build-student.ps1
+      - name: Collect the files under their fixed names
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:CARGO_TARGET_DIR 'release\bundle\nsis'
+          $exe = Get-ChildItem $dir -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $exe) { throw "No installer in $dir" }
+          if (-not (Test-Path "$($exe.FullName).sig")) { throw 'The installer has no .sig file (signing key missing?).' }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item $exe.FullName out\Sotto-windows-x64-setup.exe
+          Copy-Item "$($exe.FullName).sig" out\Sotto-windows-x64-setup.exe.sig
+          Get-ChildItem out | Format-Table Name, Length
+      - name: Smoke test (install, launch, uninstall)
+        shell: pwsh
+        run: ./scripts/ci/smoke-windows.ps1 -Installer "$PWD\out\Sotto-windows-x64-setup.exe" -OutDir "$PWD\smoke-windows"
+      - name: Upload smoke test results
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: smoke-windows
+          path: smoke-windows
+          if-no-files-found: warn
+      - name: Upload the installer
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: files-windows
+          path: out/*
+          if-no-files-found: error
+
+  macos:
+    name: ${{ matrix.name }} dmg
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple Silicon
+            runner: macos-latest
+            target: aarch64-apple-darwin
+            asset: Sotto-mac-apple-silicon
+          - name: Intel
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            asset: Sotto-mac-intel
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: ${{ matrix.target }}
+      # No build cache on purpose: a release is always compiled from scratch.
+      - name: "Build the app and .dmg (ad-hoc signed, there is no Apple Developer ID)"
+        # The signing key is only visible to this one step.
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: bash scripts/build-student.sh ${{ matrix.target }}
+      - name: Collect the files under their fixed names
+        run: |
+          set -euo pipefail
+          B="src-tauri/target/${{ matrix.target }}/release/bundle"
+          mkdir -p out
+          DMG="$(find "$B/dmg" -name '*.dmg' | head -n 1)"
+          TGZ="$(find "$B/macos" -name '*.app.tar.gz' | head -n 1)"
+          [ -n "$DMG" ] || { echo "no .dmg"; exit 1; }
+          [ -n "$TGZ" ] || { echo "no .app.tar.gz (update package)"; exit 1; }
+          [ -f "$TGZ.sig" ] || { echo "the update package has no .sig (signing key missing?)"; exit 1; }
+          cp "$DMG" "out/${{ matrix.asset }}.dmg"
+          cp "$TGZ" "out/${{ matrix.asset }}.app.tar.gz"
+          cp "$TGZ.sig" "out/${{ matrix.asset }}.app.tar.gz.sig"
+          ls -la out
+      - name: Smoke test (install, launch, screenshot)
+        run: bash scripts/ci/mac-smoke.sh "out/${{ matrix.asset }}.dmg" "$RUNNER_TEMP/smoke"
+      - name: Upload smoke test results
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: smoke-${{ matrix.target }}
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: warn
+      - name: Upload the files
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: files-${{ matrix.target }}
+          path: out/*
+          if-no-files-found: error
+
+  assemble:
+    name: latest.json and checksums
+    needs: [prepare, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: files-*
+          merge-multiple: true
+          path: release
+      - name: Write latest.json and SHA256SUMS.txt
+        shell: pwsh
+        run: ./scripts/ci/make-release-files.ps1 -Version '${{ needs.prepare.outputs.version }}' -Dir release
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: release-files
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    name: publish the GitHub Release
+    needs: [prepare, assemble]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: release-files
+          path: release
+      - name: Create the release (not a draft, marked latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Upload every file except the .sig files (their text is inside latest.json).
+          FILES=$(find release -type f ! -name '*.sig' | sort)
+          # The update packages are only read by the app; keep their .sig out of the release.
+          gh release create "$TAG" $FILES \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Sotto $VERSION" \
+            --generate-notes \
+            --latest \
+            --verify-tag

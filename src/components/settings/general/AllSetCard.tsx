@@ -5,8 +5,6 @@ import { useOsType } from "@/hooks/useOsType";
 import { useSettings } from "@/hooks/useSettings";
 import { isStudentEdition } from "@/lib/edition";
 import { Keycaps } from "../../shared/Keycaps";
-import { Switch } from "../../ui/Switch";
-import { AiCleanupSlot } from "../../onboarding/student/AiCleanupSlot";
 
 const STORAGE_KEY = "sotto.allSetCard";
 const CHANGED_EVENT = "sotto:all-set-card-changed";
@@ -41,14 +39,15 @@ export const useAllSetCardShown = (): boolean => {
 };
 
 /**
- * The "You're all set" card at the top of the General page (student edition).
- * Says how to use the key, where the app lives, and carries the
- * start-at-login switch. Closing it removes it for good.
+ * The "You're all set" card at the top of Home (student edition), once, right
+ * after first-run setup: how to use the key and where the app lives. Closing it
+ * removes it for good. The start-at-login and AI cleanup switches are on the
+ * Settings page now.
  */
 export const AllSetCard: React.FC = () => {
   const { t } = useTranslation();
   const os = useOsType();
-  const { getSetting, updateSetting, isUpdating } = useSettings();
+  const { getSetting } = useSettings();
   const shown = useAllSetCardShown();
   if (!shown) return null;
 
@@ -70,7 +69,7 @@ export const AllSetCard: React.FC = () => {
       <button
         type="button"
         onClick={close}
-        className="absolute end-[12px] top-[12px] inline-flex cursor-pointer items-center gap-[4px] border-0 bg-transparent p-0 text-small text-ink-3 hover:text-text"
+        className="absolute end-[12px] top-[12px] inline-flex cursor-pointer items-center gap-[4px] rounded-sm border-0 bg-transparent p-0 text-small text-ink-2 hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary"
       >
         {t("student.allSet.close")}
         <X size={14} aria-hidden="true" />
@@ -83,18 +82,6 @@ export const AllSetCard: React.FC = () => {
         <Keycaps binding={shortcut} osType={os} size="line" />
         {t("student.allSet.howEnd")} {t("student.allSet.where")}
       </p>
-      <div className="mt-[12px] flex items-center gap-[12px]">
-        <Switch
-          checked={getSetting("autostart_enabled") ?? false}
-          onChange={(on) => updateSetting("autostart_enabled", on)}
-          disabled={isUpdating("autostart_enabled")}
-          ariaLabelledBy="all-set-autostart"
-        />
-        <span id="all-set-autostart">{t("student.allSet.autostart")}</span>
-      </div>
-      <div className="mt-[14px]">
-        <AiCleanupSlot />
-      </div>
     </section>
   );
 };

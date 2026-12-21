@@ -280,6 +280,14 @@ pub fn run(app: &AppHandle, args: &CliArgs) -> i32 {
     let mut reports = Vec::with_capacity(runs);
 
     for run in 1..=runs {
+        // The talk key's key-down starts loading the AI cleanup model, so it
+        // is warm by the time speech ends (actions.rs); do the same here.
+        if post_process {
+            if let Some(llm) = app.try_state::<Arc<crate::managers::llm_server::LlmServerManager>>()
+            {
+                llm.prewarm();
+            }
+        }
         // An "unload immediately" setting drops the engine after each run.
         if !tm.is_model_loaded() {
             if let Err(e) = tm.load_model_with_device(&model_id, args.device_index) {

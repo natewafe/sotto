@@ -6,16 +6,22 @@ import {
 } from "@/lib/edition";
 import { useTranslation } from "react-i18next";
 import {
+  BookA,
+  CircleHelp,
   Cog,
   FlaskConical,
   History,
   Info,
   Mic,
+  SlidersHorizontal,
   Sparkles,
   Cpu,
 } from "lucide-react";
 import BrandMark from "./icons/BrandMark";
 import { useSettings } from "../hooks/useSettings";
+import { HomePage } from "./home/HomePage";
+import { HelpPage } from "./help/HelpPage";
+import { DictionaryPageSlot, SLOT_READY } from "./slots";
 import {
   GeneralSettings,
   AdvancedSettings,
@@ -45,9 +51,16 @@ interface SectionConfig {
 }
 
 export const SECTIONS_CONFIG = {
+  home: {
+    labelKey: "sidebar.home",
+    icon: BrandMark,
+    component: HomePage,
+    enabled: () => true,
+  },
+  // "general" keeps its id; the page is the Settings page people see.
   general: {
     labelKey: "sidebar.general",
-    icon: BrandMark,
+    icon: SlidersHorizontal,
     component: GeneralSettings,
     enabled: () => true,
   },
@@ -63,6 +76,13 @@ export const SECTIONS_CONFIG = {
     icon: History,
     component: HistorySettings,
     enabled: () => true,
+  },
+  // The page itself lives in slots/index.tsx (DICT's DictionarySettings).
+  dictionary: {
+    labelKey: "sidebar.dictionary",
+    icon: BookA,
+    component: DictionaryPageSlot,
+    enabled: () => SLOT_READY.dictionary,
   },
   models: {
     labelKey: "sidebar.models",
@@ -91,6 +111,12 @@ export const SECTIONS_CONFIG = {
     enabled: (settings) =>
       isSectionAvailable("debug") && (settings?.debug_mode ?? false),
   },
+  help: {
+    labelKey: "sidebar.help",
+    icon: CircleHelp,
+    component: HelpPage,
+    enabled: () => true,
+  },
   about: {
     labelKey: "sidebar.about",
     icon: Info,
@@ -116,36 +142,47 @@ export const Sidebar: React.FC<SidebarProps> = ({
     .map(([id, config]) => ({ id: id as SidebarSection, ...config }));
 
   return (
-    <div className="flex flex-col w-40 h-full border-e border-line items-center px-2">
+    <div className="flex flex-col w-[11.5rem] h-full border-e border-line items-center px-2">
       <span className="m-4 text-[28px] font-semibold leading-none">
         {PRODUCT_NAME}
       </span>
-      <div className="flex flex-col w-full items-center gap-1 pt-2 border-t border-line">
+      <nav
+        aria-label={t("sidebar.label")}
+        className="flex flex-col w-full items-center gap-1 pt-2 border-t border-line"
+      >
         {availableSections.map((section) => {
           const Icon = section.icon;
           const isActive = activeSection === section.id;
 
           return (
-            <div
+            <button
+              type="button"
               key={section.id}
-              className={`flex gap-2 items-center p-2 w-full rounded-lg cursor-pointer transition-colors ${
+              data-section={section.id}
+              aria-current={isActive ? "page" : undefined}
+              className={`flex gap-2 items-center p-2 w-full rounded-lg cursor-pointer text-start transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary ${
                 isActive
                   ? "bg-logo-primary/80"
                   : "hover:bg-line hover:opacity-100 opacity-85"
               }`}
               onClick={() => onSectionChange(section.id)}
             >
-              <Icon width={24} height={24} className="shrink-0" />
-              <p
+              <Icon
+                width={24}
+                height={24}
+                className="shrink-0"
+                aria-hidden="true"
+              />
+              <span
                 className="text-sm font-medium truncate"
                 title={t(section.labelKey)}
               >
                 {t(section.labelKey)}
-              </p>
-            </div>
+              </span>
+            </button>
           );
         })}
-      </div>
+      </nav>
     </div>
   );
 };

@@ -317,6 +317,9 @@ export const useModelStore = create<ModelsStore>()(
               ? i18n.t("student.download.noticeDetail")
               : error,
             key: downloadNoticeKey(modelId),
+            // First-run setup (no footer yet) already says it in its own bar
+            // and would otherwise cover the screen's title.
+            quiet: isStudentEdition && !useNoticeStore.getState().footerShown,
           });
         },
       );

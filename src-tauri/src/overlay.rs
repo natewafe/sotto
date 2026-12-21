@@ -85,6 +85,7 @@ fn overlay_dimensions(state: &str) -> (f64, f64) {
 }
 
 static LAST_MIC_LEVEL_EMIT: AtomicU64 = AtomicU64::new(0);
+static LAST_MAIN_LEVEL_EMIT: AtomicU64 = AtomicU64::new(0);
 const EMIT_THROTTLE_MS: u64 = 33; // ~30 FPS
 
 #[cfg(target_os = "macos")]
@@ -825,6 +826,18 @@ pub fn emit_levels(app_handle: &AppHandle, levels: &[f32]) {
     // The guided voice recording screen draws its own meter in the main
     // window; a no-op unless one of its takes is being recorded.
     crate::voice::capture::on_levels(app_handle, levels);
+
+    // First-run setup's practice screen shows a live microphone meter from
+    // the same frames. Throttled on its own, and a window with no listener for
+    // the event skips it, so this costs nothing once setup is done.
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+    if now.saturating_sub(LAST_MAIN_LEVEL_EMIT.load(Ordering::Relaxed)) >= EMIT_THROTTLE_MS {
+        LAST_MAIN_LEVEL_EMIT.store(now, Ordering::Relaxed);
+        let _ = app_handle.emit_to("main", "mic-level", levels);
+    }
 
     // Skip emission when the overlay is disabled. The recording_overlay
     // window is created at boot regardless of overlay_style, so without this

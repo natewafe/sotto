@@ -11,7 +11,8 @@
 //!   the speech model ("Unload Model" setting). Stopping frees all of its
 //!   memory; the process is never left sleeping.
 //! - On Windows the child sits in a job object that kills it when Sotto
-//!   exits, even after a crash.
+//!   exits, even after a crash. On macOS and Linux a small shell guard
+//!   does the same (see `GUARD_SCRIPT`).
 //!
 //! Process handling follows OpenWhispr src/helpers/llamaServer.js (MIT, see
 //! THIRD_PARTY_NOTICES.md): loopback host, explicit context size, capped
@@ -20,6 +21,7 @@
 use crate::local_cleanup::{self, Rejection};
 use crate::managers::model::ModelManager;
 use crate::settings::{get_settings, AppSettings};
+use futures_util::StreamExt;
 use hf_hub::api::tokio::CancellationToken;
 use log::{debug, info, warn};
 use serde::Serialize;
@@ -108,6 +110,21 @@ pub fn find_model(id: &str) -> Option<&'static CleanupModel> {
     offered_models().iter().find(|m| m.id == id)
 }
 
+/// A model that may be downloaded: an offered one, or Prompt mode's (which is
+/// not a cleanup choice in the student edition, but can be fetched there).
+fn find_downloadable(id: &str) -> Option<&'static CleanupModel> {
+    find_model(id).or_else(|| (id == crate::styles::PROMPT_MODEL_ID).then(prompt_model))
+}
+
+/// The model Prompt mode runs on: it restructures text, which the 0.8B
+/// cleanup model cannot do.
+pub fn prompt_model() -> &'static CleanupModel {
+    MODELS
+        .iter()
+        .find(|m| m.id == crate::styles::PROMPT_MODEL_ID)
+        .unwrap_or(&MODELS[1])
+}
+
 /// The model "auto" means: always the first one.
 pub fn default_model() -> &'static CleanupModel {
     &MODELS[0]
@@ -125,7 +142,7 @@ const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
 /// starting before typing the words without cleanup.
 const READY_WAIT: Duration = Duration::from_secs(6);
 /// Answer time allowed: a base plus a share per input word, capped.
-fn answer_timeout(text: &str) -> Duration {
+pub(crate) fn answer_timeout(text: &str) -> Duration {
     let words = text.split_whitespace().count() as u64;
     Duration::from_millis((3_000 + words * 60).min(15_000))
 }
@@ -134,6 +151,198 @@ fn answer_timeout(text: &str) -> Duration {
 const MIN_PREWARM_HOLD: Duration = Duration::from_secs(60);
 const HEALTH_POLL: Duration = Duration::from_millis(50);
 const STDERR_TAIL_LINES: usize = 20;
+
+/// Which check an answer must pass before it may replace the user's words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)] // `Rewrite` is for prompt mode and styles
+pub enum SafetyNet {
+    /// Cleanup: the speaker's words must survive, apart from fillers and what
+    /// they took back themselves ([`local_cleanup::check_answer`]).
+    KeepWords,
+    /// An instruction meant to reword the text (prompt mode, styles): the
+    /// words may change, but an empty, runaway, repeated or cut-off answer is
+    /// refused ([`local_cleanup::check_rewrite`]).
+    Rewrite,
+}
+
+impl SafetyNet {
+    pub fn check(self, raw: &str, answer: &str) -> Result<(), Rejection> {
+        match self {
+            SafetyNet::KeepWords => local_cleanup::check_answer(raw, answer),
+            SafetyNet::Rewrite => local_cleanup::check_rewrite(raw, answer),
+        }
+    }
+
+    /// How long to wait for a server that is still loading. A rewrite was asked
+    /// for by name ("prompt mode"), and its model is loaded on demand when the
+    /// cleanup model is the one running, so it waits much longer.
+    fn ready_wait(self) -> Duration {
+        match self {
+            SafetyNet::KeepWords => READY_WAIT,
+            SafetyNet::Rewrite => Duration::from_secs(40),
+        }
+    }
+
+    /// A rewrite is longer than a cleanup and the larger model is slower.
+    fn timeout_for(self, text: &str) -> Duration {
+        match self {
+            SafetyNet::KeepWords => answer_timeout(text),
+            // The 2B model measured 3 to 17 s for a long dictation on a busy
+            // laptop: 8 s plus 0.3 s a word, at most 45 s.
+            SafetyNet::Rewrite => {
+                let words = text.split_whitespace().count() as u64;
+                Duration::from_millis((8_000 + words * 300).min(45_000))
+            }
+        }
+    }
+
+    /// A rewrite may come out longer than what was said.
+    fn max_tokens_for(self, text: &str) -> usize {
+        match self {
+            SafetyNet::KeepWords => local_cleanup::max_tokens_for(text),
+            SafetyNet::Rewrite => (local_cleanup::max_tokens_for(text) * 2).min(2048),
+        }
+    }
+}
+
+/// How a dictation is cleaned: which steps run and how long it may take.
+#[derive(Debug, Clone)]
+pub struct CleanPlan {
+    /// Apply the fixed spoken-command rules (`cleanup_rules`) before the
+    /// model and again to its answer.
+    pub rules: bool,
+    /// Parts longer than this many words are cleaned one at a time; 0 sends
+    /// the whole text at once.
+    pub part_words: usize,
+    /// After this long, parts not cleaned yet are typed as spoken.
+    pub budget: Duration,
+    /// How many parts may be with the model at once (the server's slots).
+    pub slots: usize,
+}
+
+impl CleanPlan {
+    /// What the app uses for this text.
+    pub fn standard(text: &str) -> Self {
+        Self {
+            rules: true,
+            part_words: local_cleanup::PART_WORDS,
+            budget: local_cleanup::cleanup_budget(text),
+            slots: SERVER_SLOTS,
+        }
+    }
+}
+
+/// What `clean_text` did.
+#[derive(Debug, Clone)]
+pub struct CleanResult {
+    /// The text to type: cleaned parts, and any part that could not be
+    /// cleaned as it was spoken (after the rules), in the original order.
+    pub text: String,
+    pub parts: usize,
+    pub parts_cleaned: usize,
+    /// Why the first part that was not cleaned was not, if any.
+    pub first_error: Option<CleanupError>,
+    /// The rules changed the text (a spoken "scratch that" was applied).
+    pub rules_changed: bool,
+    /// What the model answered for each part it answered, checked or not
+    /// (for the log and the evaluation).
+    pub answers: Vec<String>,
+}
+
+/// Cleans `raw`: rules, then the model part by part with the safety net on
+/// each part. `complete` sends one part (already wrapped by the caller's
+/// choice of prompt) and returns the model's answer, unchecked.
+///
+/// Never loses or reorders words: a part whose answer fails a check, or that
+/// is not reached before the budget runs out, is typed as spoken. Parts stay
+/// in order.
+pub async fn clean_text<F, Fut>(raw: &str, plan: &CleanPlan, complete: F) -> CleanResult
+where
+    F: Fn(String) -> Fut,
+    Fut: std::future::Future<Output = Result<String, CleanupError>>,
+{
+    let ruled = if plan.rules {
+        crate::cleanup_rules::apply(raw)
+    } else {
+        raw.trim().to_string()
+    };
+    let rules_changed = plan.rules && ruled != raw.trim();
+    let mut result = CleanResult {
+        text: ruled.clone(),
+        parts: 0,
+        parts_cleaned: 0,
+        first_error: None,
+        rules_changed,
+        answers: Vec::new(),
+    };
+    if !local_cleanup::worth_cleaning(&ruled) {
+        return result;
+    }
+    if ruled.split_whitespace().count() > local_cleanup::MAX_WORDS_FOR_MODEL {
+        result.first_error = Some(CleanupError::TooLong);
+        return result;
+    }
+    let parts = if plan.part_words == 0 {
+        vec![ruled.clone()]
+    } else {
+        local_cleanup::split_into_parts(&ruled, plan.part_words)
+    };
+    result.parts = parts.len();
+    let deadline = Instant::now() + plan.budget;
+    let mut out: Vec<String> = Vec::with_capacity(parts.len());
+    // Up to `slots` parts are with the model at once; answers come back in
+    // the parts' order.
+    let complete = &complete;
+    let answers: Vec<(String, Result<String, CleanupError>)> =
+        futures_util::stream::iter(parts.into_iter().map(|part| async move {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let answer = if left.is_zero() {
+                Err(CleanupError::TooSlow)
+            } else {
+                match tokio::time::timeout(left, complete(part.clone())).await {
+                    Ok(answer) => answer,
+                    Err(_) => Err(CleanupError::TooSlow),
+                }
+            };
+            (part, answer)
+        }))
+        .buffered(plan.slots.max(1))
+        .collect()
+        .await;
+    for (part, answer) in answers {
+        let answer = answer.and_then(|a| {
+            result.answers.push(a.clone());
+            local_cleanup::check_answer(&part, &a)
+                .map(|_| a)
+                .map_err(CleanupError::Rejected)
+        });
+        match answer {
+            Ok(a) => {
+                result.parts_cleaned += 1;
+                if !a.trim().is_empty() {
+                    out.push(a.trim().to_string());
+                }
+            }
+            Err(e) => {
+                if result.first_error.is_none() {
+                    result.first_error = Some(e);
+                }
+                out.push(part);
+            }
+        }
+    }
+    result.text = out.join(" ");
+    // The model adds the punctuation the rules need: a "scratch all that"
+    // it left in place is now its own clause and can be applied.
+    if plan.rules {
+        let after = crate::cleanup_rules::apply(&result.text);
+        if after != result.text {
+            result.rules_changed = true;
+            result.text = after;
+        }
+    }
+    result
+}
 
 /// What went wrong, so the caller can tell the user in plain words.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,6 +359,8 @@ pub enum CleanupError {
     TooSlow,
     /// A request error; technical detail.
     Failed(String),
+    /// Too long to send to the model at all; typed as spoken.
+    TooLong,
     /// The answer failed a safety check, so the words were kept.
     Rejected(Rejection),
 }
@@ -166,6 +377,12 @@ pub enum Device {
     Cpu,
 }
 
+/// Requests the server answers at once. A long dictation's parts go two at
+/// a time: measured 2026-12-20 on the RTX 5070, 600 words 14.9 s -> 11.3 s
+/// and 1500 words 41 s -> 33 s (busy machine). Each slot gets 4096 tokens of
+/// context, enough for one part, the prompt and its answer.
+pub const SERVER_SLOTS: usize = 2;
+
 /// The arguments Sotto starts llama-server with.
 pub fn server_args(model: &Path, port: u16, device: &Device) -> Vec<String> {
     let mut args: Vec<String> = vec![
@@ -178,9 +395,9 @@ pub fn server_args(model: &Path, port: u16, device: &Device) -> Vec<String> {
         port.to_string(),
         // Unset, llama-server reserves the model's full trained context.
         "--ctx-size".into(),
-        "4096".into(),
+        (4096 * SERVER_SLOTS).to_string(),
         "--parallel".into(),
-        "1".into(),
+        SERVER_SLOTS.to_string(),
         "--no-webui".into(),
         // Thinking off at the server too (PLAN.md trap 10).
         "--reasoning".into(),
@@ -201,18 +418,20 @@ pub fn server_args(model: &Path, port: u16, device: &Device) -> Vec<String> {
             "none".into(),
             "--n-gpu-layers".into(),
             "0".into(),
-            // Cleanup repeats most of the input, so the server can guess the
-            // next words from the text it has already seen. Measured
-            // 2026-12-19 on the processor with the OpenWhispr model: a
-            // 48-word answer 0.95-1.2 s -> 0.62-0.72 s, same 26/27 score and
-            // identical answers on every case. Processor only: not measured
-            // on a graphics card.
-            "--spec-type".into(),
-            "ngram-cache".into(),
-            "--spec-draft-n-max".into(),
-            "32".into(),
         ]),
     }
+    // Cleanup repeats most of the input, so the server can guess the next
+    // words from the text it has already seen (the model card recommends
+    // it). Measured on the processor 2026-12-19 (48-word answer 0.95-1.2 s ->
+    // 0.62-0.72 s, identical answers) and on the RTX 5070 2026-12-20 (100
+    // words 6.9 s -> 2.9 s, 40 words 3.0 s -> 1.2 s, same evaluation score;
+    // docs/cleanup-eval.md).
+    args.extend([
+        "--spec-type".into(),
+        "ngram-cache".into(),
+        "--spec-draft-n-max".into(),
+        "32".into(),
+    ]);
     args
 }
 
@@ -266,12 +485,8 @@ impl ServerProcess {
 
     fn spawn_on(port: u16, runtime: &Path, model: &Path, device: &Device) -> Result<Self, String> {
         let api_key = random_key();
-        let mut command = Command::new(runtime);
-        command
-            .args(server_args(model, port, device))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped());
+        let mut command = guarded_command(runtime, &server_args(model, port, device));
+        command.stdout(Stdio::null()).stderr(Stdio::piped());
         // Settings meant for someone's own llama.cpp must not change ours.
         for (key, _) in std::env::vars_os() {
             let key = key.to_string_lossy().into_owned();
@@ -296,6 +511,9 @@ impl ServerProcess {
             .map_err(|e| format!("could not start {}: {e}", runtime.display()))?;
         #[cfg(windows)]
         kill_on_exit::assign(&child);
+        // On macOS and Linux the guard's stdin pipe is held open by `child`.
+        // `ServerProcess::kill` closes it, and so does the operating system
+        // if Sotto crashes; either way the guard then stops llama-server.
 
         let stderr_tail = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_TAIL_LINES)));
         if let Some(stderr) = child.stderr.take() {
@@ -438,6 +656,8 @@ impl ServerProcess {
     pub fn kill(&self) {
         if let Ok(mut child) = self.child.lock() {
             if matches!(child.try_wait(), Ok(None)) {
+                #[cfg(unix)]
+                kill_group(child.id());
                 let _ = child.kill();
                 let _ = child.wait();
                 info!("Stopped llama-server (pid {})", child.id());
@@ -578,6 +798,25 @@ fn random_key() -> String {
     format!("{:016x}{:016x}", a.finish(), b.finish())
 }
 
+/// `SOTTO_LLAMA_SERVER`, honoured only outside the student edition.
+fn dev_runtime_override() -> Option<std::ffi::OsString> {
+    runtime_override(
+        crate::edition::is_student_edition(),
+        std::env::var_os("SOTTO_LLAMA_SERVER"),
+    )
+}
+
+fn runtime_override(
+    student: bool,
+    from_env: Option<std::ffi::OsString>,
+) -> Option<std::ffi::OsString> {
+    if student {
+        None
+    } else {
+        from_env
+    }
+}
+
 /// Lists llama.cpp's devices (`--list-devices`) and picks where to run.
 ///
 /// Dedicated card by name: NVIDIA, AMD Radeon RX/Pro. Otherwise the
@@ -658,6 +897,63 @@ fn run_with_timeout(mut command: Command, timeout: Duration) -> Result<String, S
     }
     let bytes = reader.join().map_err(|_| "reader thread failed")?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The command that starts llama-server (without output settings).
+///
+/// Windows: llama-server directly; `kill_on_exit` ties it to Sotto.
+#[cfg(windows)]
+fn guarded_command(runtime: &Path, args: &[String]) -> Command {
+    let mut command = Command::new(runtime);
+    command.args(args).stdin(Stdio::null());
+    command
+}
+
+/// macOS and Linux have no job objects, and a program cannot ask to be killed
+/// when its parent dies (Linux's `PR_SET_PDEATHSIG` does not exist on macOS).
+/// So llama-server runs under a small shell guard instead:
+/// - the guard has its own process group, and `kill_group` stops the whole
+///   group (guard, watcher and llama-server) at once;
+/// - the guard's stdin is a pipe whose only write end is Sotto's. When Sotto
+///   exits or crashes, even by SIGKILL, the operating system closes it, the
+///   watcher's `cat` sees end-of-file and stops llama-server.
+/// The guard exits with llama-server's own exit status, so early failures
+/// (port taken, bad model) are reported exactly as before.
+#[cfg(unix)]
+const GUARD_SCRIPT: &str = r#"
+exec 3<&0
+"$@" </dev/null 3<&- &
+child=$!
+( cat <&3; kill "$child" 2>/dev/null ) >/dev/null 2>&1 &
+trap 'kill "$child" 2>/dev/null' TERM INT HUP
+wait "$child"
+status=$?
+exit "$status"
+"#;
+
+#[cfg(unix)]
+fn guarded_command(runtime: &Path, args: &[String]) -> Command {
+    use std::os::unix::process::CommandExt;
+    let mut command = Command::new("/bin/sh");
+    command
+        .arg("-c")
+        .arg(GUARD_SCRIPT)
+        .arg("sotto-llama-guard")
+        .arg(runtime)
+        .args(args)
+        .stdin(Stdio::piped())
+        .process_group(0);
+    command
+}
+
+/// Stops the guard's whole process group (the guard is its leader).
+#[cfg(unix)]
+fn kill_group(guard_pid: u32) {
+    // SAFETY: killpg only sends a signal; the id is the group of a child we
+    // started and have not yet reaped, so it cannot belong to anything else.
+    unsafe {
+        libc::killpg(guard_pid as libc::pid_t, libc::SIGKILL);
+    }
 }
 
 #[cfg(windows)]
@@ -841,9 +1137,10 @@ impl LlmServerManager {
     }
 
     /// `llama-server` shipped in the app's resources, or `SOTTO_LLAMA_SERVER`
-    /// for development.
+    /// for development. The public build only ever runs the bundled one: a
+    /// program path from the environment is a developer convenience.
     pub fn runtime_path(&self) -> Option<PathBuf> {
-        if let Some(path) = std::env::var_os("SOTTO_LLAMA_SERVER") {
+        if let Some(path) = dev_runtime_override() {
             let path = PathBuf::from(path);
             return path.is_file().then_some(path);
         }
@@ -880,6 +1177,27 @@ impl LlmServerManager {
         pick_device(self.device_list())
     }
 
+    /// Whether a model's file is on this computer, and how much of an
+    /// unfinished download there is.
+    pub fn model_info(&self, m: &CleanupModel) -> AiCleanupModelInfo {
+        let partial = self
+            .model_file(m)
+            .map(|p| p.with_extension("gguf.partial"))
+            .and_then(|p| p.metadata().ok())
+            .map_or(0, |meta| meta.len());
+        AiCleanupModelInfo {
+            id: m.id.to_string(),
+            size_bytes: m.size as f64,
+            downloaded: self.is_present(m),
+            partial_bytes: partial as f64,
+        }
+    }
+
+    /// The model currently downloading, if any.
+    pub fn downloading_model(&self) -> Option<String> {
+        self.lock().downloading.as_ref().map(|(id, _)| id.clone())
+    }
+
     pub fn recommended_model(&self) -> &'static str {
         default_model().id
     }
@@ -906,8 +1224,12 @@ impl LlmServerManager {
     /// A file that is the right size is also checked against its SHA-256, once:
     /// the answer is remembered next to the file. Called on a background
     /// thread, because hashing a model takes a few seconds.
-    fn model_to_run(&self, settings: &AppSettings) -> Result<PathBuf, CleanupError> {
-        let wanted = active_model(settings);
+    fn model_to_run(
+        &self,
+        settings: &AppSettings,
+        model: Option<&'static CleanupModel>,
+    ) -> Result<PathBuf, CleanupError> {
+        let wanted = model.unwrap_or_else(|| model_for(settings));
         if !self.is_present(wanted) {
             return Err(CleanupError::NotDownloaded);
         }
@@ -932,7 +1254,8 @@ impl LlmServerManager {
 
     /// Whether dictations should be cleaned on this computer right now.
     pub fn should_run(settings: &AppSettings) -> bool {
-        settings.post_process_enabled && settings.post_process_provider_id == LOCAL_PROVIDER_ID
+        (settings.post_process_enabled && settings.post_process_provider_id == LOCAL_PROVIDER_ID)
+            || settings.prompt_mode_enabled
     }
 
     fn emit_status(&self) {
@@ -943,8 +1266,16 @@ impl LlmServerManager {
     fn ensure_started(
         self: &Arc<Self>,
     ) -> Result<(Arc<ServerProcess>, watch::Receiver<Readiness>), CleanupError> {
+        self.ensure_started_with(None)
+    }
+
+    /// `model`: run this one instead of the one the settings call for.
+    fn ensure_started_with(
+        self: &Arc<Self>,
+        model: Option<&'static CleanupModel>,
+    ) -> Result<(Arc<ServerProcess>, watch::Receiver<Readiness>), CleanupError> {
         let settings = get_settings(&self.app);
-        let model_path = self.model_to_run(&settings)?;
+        let model_path = self.model_to_run(&settings, model)?;
         let runtime = self.runtime_path().ok_or(CleanupError::RuntimeMissing)?;
         let device = self.device();
 
@@ -976,7 +1307,11 @@ impl LlmServerManager {
 
         let this = Arc::clone(self);
         let starting = Arc::clone(&process);
-        let prompt = system_prompt_for(&settings);
+        let prompt = if model.is_some() || settings.prompt_mode_enabled {
+            crate::styles::PROMPT_INSTRUCTION.trim().to_string()
+        } else {
+            system_prompt_for(&settings)
+        };
         tauri::async_runtime::spawn(async move {
             let started = Instant::now();
             let result = starting.wait_ready(STARTUP_TIMEOUT).await;
@@ -1056,28 +1391,140 @@ impl LlmServerManager {
         });
     }
 
-    /// Cleans one dictation. `Ok` text is safe to type; any `Err` means the
-    /// caller types the transcript as spoken.
+    /// Cleans one dictation in parts (see [`clean_text`]), with the
+    /// spoken-command rules when `rules` is on. `Ok` text is safe to type,
+    /// with any part that could not be cleaned as spoken; `Err` means nothing
+    /// could be cleaned (server missing, not ready, failed).
     pub async fn clean(
         self: &Arc<Self>,
         text: &str,
         system_prompt: &str,
+        rules: bool,
+    ) -> Result<CleanResult, CleanupError> {
+        let _idle_stop = self.in_use();
+        let process = self.ready_server().await?;
+        let plan = CleanPlan {
+            rules,
+            ..CleanPlan::standard(text)
+        };
+        let started = Instant::now();
+        let result = clean_text(text, &plan, |part| {
+            let process = Arc::clone(&process);
+            async move {
+                process
+                    .complete(
+                        system_prompt,
+                        &local_cleanup::wrap_transcript(&part),
+                        local_cleanup::max_tokens_for(&part),
+                        answer_timeout(&part),
+                    )
+                    .await
+            }
+        })
+        .await;
+        info!(
+            "AI cleanup took {:.2?}: {}/{} parts cleaned{}",
+            started.elapsed(),
+            result.parts_cleaned,
+            result.parts,
+            result
+                .first_error
+                .as_ref()
+                .map(|e| format!(", first problem: {e:?}"))
+                .unwrap_or_default()
+        );
+        Ok(result)
+    }
+
+    /// Runs one instruction over the user's text on this computer's model
+    /// (the one chosen in settings, started on demand) and checks the answer.
+    ///
+    /// This is the one entry point for every feature that sends dictated text
+    /// to the local model (cleanup, prompt mode, styles):
+    /// - `instruction` is the system message. For the OpenWhispr model build
+    ///   it with [`local_cleanup::openwhispr_prompt_with_dictionary`] so
+    ///   preferred spellings arrive in the shape it was trained on.
+    /// - `text` is sent inside `<transcript>` tags, the model's input format.
+    /// - `net` picks the safety check. Any `Err` means: type `text` as it was
+    ///   spoken and tell the user why (see `actions::cleanup_notice`).
+    ///
+    /// Waits at most a few seconds for a server that is still starting, and
+    /// gives the model time in proportion to the text's length. Text longer
+    /// than [`local_cleanup::MAX_WORDS_FOR_MODEL`] is refused as too slow.
+    #[allow(dead_code)] // public API: prompt mode and styles call it directly
+    pub async fn run_instruction(
+        self: &Arc<Self>,
+        instruction: &str,
+        text: &str,
+        net: SafetyNet,
     ) -> Result<String, CleanupError> {
+        self.run_instruction_on(None, instruction, text, net).await
+    }
+
+    /// [`Self::run_instruction`] on a chosen model instead of the one the
+    /// settings call for (Prompt mode runs on [`prompt_model`]). Switching
+    /// models restarts the server, which can take a few seconds.
+    pub async fn run_instruction_on(
+        self: &Arc<Self>,
+        model: Option<&'static CleanupModel>,
+        instruction: &str,
+        text: &str,
+        net: SafetyNet,
+    ) -> Result<String, CleanupError> {
+        if text.split_whitespace().count() > local_cleanup::MAX_WORDS_FOR_MODEL {
+            return Err(CleanupError::TooLong);
+        }
+        let _idle_stop = self.in_use();
+        let waited = Instant::now();
+        let process = self.ready_server_with(model, net.ready_wait()).await?;
+        let started = Instant::now();
+        let answer = process
+            .complete(
+                instruction,
+                &local_cleanup::wrap_transcript(text),
+                net.max_tokens_for(text),
+                net.timeout_for(text),
+            )
+            .await?;
+        info!(
+            "Local model answered in {:.2?} (waited {:.2?} for the server)",
+            started.elapsed(),
+            started.duration_since(waited)
+        );
+        net.check(text, &answer).map_err(CleanupError::Rejected)?;
+        Ok(answer)
+    }
+
+    /// Marks the server as in use until the returned guard drops; then the
+    /// idle stop is scheduled again, however the request ended (done, error,
+    /// or the task dropped because the user cancelled).
+    fn in_use(self: &Arc<Self>) -> OnDrop<impl FnMut()> {
         self.touch(None);
-        // However this dictation ends (done, error, not ready in time, or the
-        // user cancels and the task is dropped) the idle stop is scheduled
-        // again, so the server never stays loaded for good.
         let manager = Arc::clone(self);
-        let _idle_stop = OnDrop(move || {
+        OnDrop(move || {
             let window = manager.idle_window(&get_settings(&manager.app));
             manager.touch(window);
-        });
+        })
+    }
+
+    /// The running server, started if needed, once it is ready. Waits at most
+    /// `READY_WAIT` for one that is still starting.
+    async fn ready_server(self: &Arc<Self>) -> Result<Arc<ServerProcess>, CleanupError> {
+        self.ready_server_with(None, READY_WAIT).await
+    }
+
+    /// [`Self::ready_server`] on a chosen model (`None`: the one the settings
+    /// call for), waiting at most `ready_wait` for it to load.
+    async fn ready_server_with(
+        self: &Arc<Self>,
+        model: Option<&'static CleanupModel>,
+        ready_wait: Duration,
+    ) -> Result<Arc<ServerProcess>, CleanupError> {
         let this = Arc::clone(self);
         let (process, mut ready) =
-            tauri::async_runtime::spawn_blocking(move || this.ensure_started())
+            tauri::async_runtime::spawn_blocking(move || this.ensure_started_with(model))
                 .await
                 .map_err(|e| CleanupError::Failed(e.to_string()))??;
-
         let wait = async {
             loop {
                 let current = ready.borrow_and_update().clone();
@@ -1092,28 +1539,10 @@ impl LlmServerManager {
                 }
             }
         };
-        let waited = Instant::now();
-        tokio::time::timeout(READY_WAIT, wait)
+        tokio::time::timeout(ready_wait, wait)
             .await
             .map_err(|_| CleanupError::NotReady)??;
-
-        let started = Instant::now();
-        let answer = process
-            .complete(
-                system_prompt,
-                &local_cleanup::wrap_transcript(text),
-                local_cleanup::max_tokens_for(text),
-                answer_timeout(text),
-            )
-            .await;
-        let answer = answer?;
-        info!(
-            "AI cleanup answered in {:.2?} (waited {:.2?} for the server)",
-            started.elapsed(),
-            started.duration_since(waited)
-        );
-        local_cleanup::check_answer(text, &answer).map_err(CleanupError::Rejected)?;
-        Ok(answer)
+        Ok(process)
     }
 
     /// Stops the server now and frees its memory.
@@ -1188,7 +1617,8 @@ impl LlmServerManager {
     /// Downloads a model with resume and SHA-256 check. `Ok(false)` when
     /// cancelled; the partial file stays for the next try.
     pub async fn download(self: &Arc<Self>, model_id: &str) -> Result<bool, String> {
-        let model = find_model(model_id).ok_or_else(|| format!("unknown model {model_id}"))?;
+        let model =
+            find_downloadable(model_id).ok_or_else(|| format!("unknown model {model_id}"))?;
         let dir = self.models_dir().ok_or("no app data folder")?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let final_path = dir.join(model.file_name);
@@ -1249,6 +1679,16 @@ impl LlmServerManager {
     }
 }
 
+/// The model the server runs for these settings: Prompt mode's when it is
+/// on, otherwise the cleanup model.
+fn model_for(settings: &AppSettings) -> &'static CleanupModel {
+    if settings.prompt_mode_enabled {
+        prompt_model()
+    } else {
+        active_model(settings)
+    }
+}
+
 /// The model that runs for these settings: the saved choice, or the default.
 fn active_model(settings: &AppSettings) -> &'static CleanupModel {
     find_model(&settings.ai_cleanup_model).unwrap_or_else(default_model)
@@ -1277,6 +1717,13 @@ pub fn system_prompt_for(settings: &AppSettings) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_public_build_ignores_a_llama_server_path_from_the_environment() {
+        let planted = Some(std::ffi::OsString::from("C:\\Temp\\evil.exe"));
+        assert_eq!(super::runtime_override(true, planted.clone()), None);
+        assert_eq!(super::runtime_override(false, planted.clone()), planted);
+    }
+
     use super::*;
 
     #[test]
@@ -1345,6 +1792,153 @@ mod tests {
         }
     }
 
+    /// Waits until `file` holds a process id, and returns it.
+    #[cfg(unix)]
+    fn wait_for_pid(file: &Path) -> i32 {
+        let started = Instant::now();
+        loop {
+            if let Ok(text) = std::fs::read_to_string(file) {
+                if let Ok(pid) = text.trim().parse::<i32>() {
+                    return pid;
+                }
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "no pid written"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    #[cfg(unix)]
+    fn process_is_gone(pid: i32, within: Duration) -> bool {
+        let started = Instant::now();
+        loop {
+            // SAFETY: signal 0 only checks that the process exists.
+            if unsafe { libc::kill(pid, 0) } != 0 {
+                return true;
+            }
+            if started.elapsed() >= within {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+
+    /// A stand-in for llama-server: writes its pid to `file`, then sleeps.
+    #[cfg(unix)]
+    fn stand_in_server(file: &Path) -> Command {
+        let script = format!("echo $$ > '{}'; exec sleep 300", file.display());
+        guarded_command(Path::new("/bin/sh"), &["-c".to_string(), script])
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_guard_stops_the_server_when_sotto_goes_away() {
+        let dir = tempfile::tempdir().unwrap();
+        let pid_file = dir.path().join("pid");
+        let mut guard = stand_in_server(&pid_file).spawn().unwrap();
+        let server = wait_for_pid(&pid_file);
+        // SAFETY: signal 0 only checks that the process exists.
+        assert_eq!(unsafe { libc::kill(server, 0) }, 0, "server is running");
+        // Sotto going away (even by SIGKILL) closes the pipe; so does this.
+        drop(guard.stdin.take());
+        assert!(
+            process_is_gone(server, Duration::from_secs(10)),
+            "the server outlived its parent"
+        );
+        let _ = guard.wait();
+    }
+
+    /// Not a test by itself: the "Sotto" of `sotto_killed_by_force_takes_the_server_with_it`.
+    /// Started in its own process with SOTTO_GUARD_PARENT_PIDFILE set, it starts a
+    /// guarded stand-in server and then waits to be killed.
+    #[cfg(unix)]
+    #[test]
+    fn guard_parent_helper() {
+        let Some(file) = std::env::var_os("SOTTO_GUARD_PARENT_PIDFILE") else {
+            return;
+        };
+        let file = PathBuf::from(file);
+        let _guard = stand_in_server(&file.with_extension("server"))
+            .spawn()
+            .unwrap();
+        std::fs::write(&file, std::process::id().to_string()).unwrap();
+        std::thread::sleep(Duration::from_secs(120));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sotto_killed_by_force_takes_the_server_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let parent_file = dir.path().join("parent");
+        let mut parent = Command::new(std::env::current_exe().unwrap())
+            .args(["guard_parent_helper", "--nocapture", "--test-threads=1"])
+            .env("SOTTO_GUARD_PARENT_PIDFILE", &parent_file)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        wait_for_pid(&parent_file);
+        let server = wait_for_pid(&parent_file.with_extension("server"));
+        // SAFETY: signal 0 only checks that the process exists.
+        assert_eq!(unsafe { libc::kill(server, 0) }, 0, "server is running");
+        // The harshest end there is: no chance to clean up.
+        parent.kill().unwrap();
+        let _ = parent.wait();
+        assert!(
+            process_is_gone(server, Duration::from_secs(10)),
+            "the server outlived a force-killed Sotto"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn killing_the_group_stops_the_guard_and_the_server() {
+        let dir = tempfile::tempdir().unwrap();
+        let pid_file = dir.path().join("pid");
+        let mut guard = stand_in_server(&pid_file).spawn().unwrap();
+        let server = wait_for_pid(&pid_file);
+        kill_group(guard.id());
+        let _ = guard.wait();
+        assert!(
+            process_is_gone(server, Duration::from_secs(10)),
+            "the server survived kill_group"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_guard_passes_on_the_servers_exit_status_and_output() {
+        let mut command = guarded_command(
+            Path::new("/bin/sh"),
+            &["-c".to_string(), "echo oops >&2; exit 3".to_string()],
+        );
+        command.stdout(Stdio::null()).stderr(Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        // Sotto is still alive: its end of the pipe stays open.
+        let _sotto = child.stdin.take();
+        let output = child.wait_with_output().unwrap();
+        assert_eq!(output.status.code(), Some(3));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("oops"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_guard_does_not_hand_its_input_pipe_to_the_server() {
+        // The server reads stdin: it must see end-of-file at once (/dev/null),
+        // not wait on Sotto's pipe.
+        let mut command = guarded_command(
+            Path::new("/bin/sh"),
+            &["-c".to_string(), "cat; echo done".to_string()],
+        );
+        command.stdout(Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        let _sotto = child.stdin.take();
+        let output = child.wait_with_output().unwrap();
+        assert!(String::from_utf8_lossy(&output.stdout).contains("done"));
+    }
+
     #[test]
     fn a_stuck_command_is_stopped_at_the_timeout() {
         let started = Instant::now();
@@ -1402,6 +1996,209 @@ mod tests {
             assert!(cancelled.is_err());
         });
         assert_eq!(runs.load(Ordering::SeqCst), 3);
+    }
+
+    // --- clean_text with a stand-in model --------------------------------
+
+    fn run_clean<F, Fut>(raw: &str, plan: &CleanPlan, complete: F) -> CleanResult
+    where
+        F: Fn(String) -> Fut,
+        Fut: std::future::Future<Output = Result<String, CleanupError>>,
+    {
+        tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(clean_text(raw, plan, complete))
+    }
+
+    fn plan(part_words: usize, budget_ms: u64) -> CleanPlan {
+        CleanPlan {
+            rules: true,
+            part_words,
+            budget: Duration::from_millis(budget_ms),
+            slots: 1,
+        }
+    }
+
+    fn model_must_not_run() -> Result<String, CleanupError> {
+        panic!("the model must not be called")
+    }
+
+    /// Fifteen numbered sentences of five words each.
+    fn numbered_text() -> String {
+        (1..=15)
+            .map(|i| format!("Sentence number {i} is here."))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    #[test]
+    fn clean_text_cleans_every_part_and_keeps_their_order() {
+        let raw = numbered_text();
+        let r = run_clean(&raw, &plan(20, 5_000), |part| async move { Ok(part) });
+        assert_eq!(r.text, raw);
+        assert_eq!(r.parts, 4);
+        assert_eq!(r.parts_cleaned, 4);
+        assert!(r.first_error.is_none());
+    }
+
+    #[test]
+    fn clean_text_types_a_rejected_part_as_spoken_and_keeps_the_rest() {
+        let raw = numbered_text();
+        // The model "answers" the third part with one word: rejected.
+        let r = run_clean(&raw, &plan(20, 5_000), |part| async move {
+            if part.contains("number 9 ") {
+                Ok("Okay.".to_string())
+            } else {
+                Ok(part.to_uppercase())
+            }
+        });
+        assert_eq!(r.parts_cleaned, 3);
+        assert!(matches!(r.first_error, Some(CleanupError::Rejected(_))));
+        assert!(r.text.contains("Sentence number 9 is here."), "{}", r.text);
+        assert!(r.text.starts_with("SENTENCE NUMBER 1 IS HERE."));
+        assert_eq!(
+            r.text.split_whitespace().count(),
+            raw.split_whitespace().count()
+        );
+    }
+
+    #[test]
+    fn clean_text_types_parts_as_spoken_once_the_time_is_up() {
+        let raw = numbered_text();
+        let r = run_clean(&raw, &plan(20, 300), |part| async move {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            Ok(part.to_uppercase())
+        });
+        assert!(r.parts_cleaned >= 1 && r.parts_cleaned < 4, "{r:?}");
+        assert_eq!(r.first_error, Some(CleanupError::TooSlow));
+        // Cleaned parts first, then the rest as spoken: never reordered.
+        assert!(r.text.starts_with("SENTENCE NUMBER 1"));
+        assert!(r.text.ends_with("Sentence number 15 is here."));
+        assert_eq!(r.text.to_lowercase(), raw.to_lowercase());
+    }
+
+    #[test]
+    fn clean_text_with_two_slots_runs_parts_at_once_and_keeps_their_order() {
+        let raw = numbered_text();
+        let mut p = plan(20, 5_000);
+        p.slots = 2;
+        let started = Instant::now();
+        let r = run_clean(&raw, &p, |part| async move {
+            // Later parts answer faster: order must still hold.
+            let wait = if part.contains("number 1 ") { 150 } else { 50 };
+            tokio::time::sleep(Duration::from_millis(wait)).await;
+            Ok(part.to_uppercase())
+        });
+        assert_eq!(r.text, raw.to_uppercase());
+        assert_eq!(r.parts_cleaned, 4);
+        // Four parts at 150+50+50+50 ms one by one is 300 ms; two at once
+        // finish well before that.
+        assert!(
+            started.elapsed() < Duration::from_millis(290),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn the_budget_grows_with_length_and_is_capped() {
+        assert_eq!(
+            local_cleanup::cleanup_budget("a b c"),
+            Duration::from_millis(8_045)
+        );
+        assert_eq!(
+            local_cleanup::cleanup_budget(&"w ".repeat(600)),
+            Duration::from_millis(17_000)
+        );
+        assert_eq!(
+            local_cleanup::cleanup_budget(&"w ".repeat(5000)),
+            Duration::from_secs(30)
+        );
+    }
+
+    #[test]
+    fn the_server_has_a_slot_and_context_per_part() {
+        let args = server_args(Path::new("m.gguf"), 1234, &Device::Cpu).join(" ");
+        assert!(args.contains(&format!("--parallel {SERVER_SLOTS}")));
+        assert!(args.contains(&format!("--ctx-size {}", 4096 * SERVER_SLOTS)));
+    }
+
+    #[test]
+    fn clean_text_keeps_a_part_whose_model_call_failed() {
+        let r = run_clean(
+            "Please bring the blue folder tomorrow.",
+            &plan(250, 5_000),
+            |_| async { Err(CleanupError::Failed("connection refused".into())) },
+        );
+        assert_eq!(r.text, "Please bring the blue folder tomorrow.");
+        assert_eq!(r.parts_cleaned, 0);
+    }
+
+    #[test]
+    fn clean_text_skips_the_model_for_very_long_text() {
+        let raw = "word ".repeat(local_cleanup::MAX_WORDS_FOR_MODEL + 1);
+        let r = run_clean(&raw, &plan(250, 5_000), |_| async { model_must_not_run() });
+        assert_eq!(r.first_error, Some(CleanupError::TooLong));
+        assert_eq!(r.text, raw.trim());
+    }
+
+    #[test]
+    fn clean_text_applies_the_rules_before_the_model() {
+        let r = run_clean(
+            "Hey, how's it going? Wait, never mind, scratch that. What are you doing today?",
+            &plan(250, 5_000),
+            |part| async move {
+                assert_eq!(part, "What are you doing today?");
+                Ok(part)
+            },
+        );
+        assert_eq!(r.text, "What are you doing today?");
+        assert!(r.rules_changed);
+    }
+
+    #[test]
+    fn clean_text_applies_the_rules_to_the_models_punctuation() {
+        let r = run_clean(
+            "hi mom im at the store do you need anything scratch all that ill call you instead",
+            &plan(250, 5_000),
+            |_| async {
+                Ok("Hi Mom, I'm at the store. Do you need anything? Scratch all that. I'll call you instead.".to_string())
+            },
+        );
+        assert_eq!(r.text, "I'll call you instead.");
+    }
+
+    #[test]
+    fn clean_text_without_rules_leaves_commands_to_the_model() {
+        let mut p = plan(250, 5_000);
+        p.rules = false;
+        let raw = "The quiz is Monday. Scratch that. The quiz is Wednesday.";
+        let r = run_clean(raw, &p, |part| async move { Ok(part) });
+        assert_eq!(r.text, raw);
+        assert!(!r.rules_changed);
+    }
+
+    #[test]
+    fn clean_text_does_not_call_the_model_for_two_words() {
+        let r = run_clean("Thanks everyone.", &plan(250, 5_000), |_| async {
+            model_must_not_run()
+        });
+        assert_eq!(r.text, "Thanks everyone.");
+        assert_eq!(r.parts, 0);
+    }
+
+    #[test]
+    fn a_rewrite_safety_net_allows_new_wording() {
+        assert_eq!(
+            SafetyNet::Rewrite.check(
+                "um so write me a function that sorts names",
+                "Write a function that sorts a list of names."
+            ),
+            Ok(())
+        );
+        assert!(SafetyNet::KeepWords
+            .check("Tell him not to include the invoice.", "Okay.")
+            .is_err());
     }
 
     #[test]
@@ -1469,7 +2266,7 @@ mod tests {
         assert!(joined.contains("--device none"));
         assert!(joined.contains("--spec-type ngram-cache"));
         let gpu = server_args(Path::new("m.gguf"), 1234, &Device::Gpu("Vulkan1".into()));
-        assert!(!gpu.join(" ").contains("--spec-type"));
+        assert!(gpu.join(" ").contains("--spec-type ngram-cache"));
         assert!(!joined.contains("0.0.0.0"));
     }
 

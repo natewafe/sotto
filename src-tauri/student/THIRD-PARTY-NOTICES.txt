@@ -160,8 +160,10 @@ SOFTWARE.
 llama.cpp (MIT)
 --------------------
 
-llama-server and its libraries, release b13492, shipped in
-resources/llama/ (fetched by scripts/fetch-llama-server.ps1).
+llama-server and its libraries, shipped in resources/llama/: release b13492
+on Windows (scripts/fetch-llama-server.ps1) and on Apple Silicon Macs, and
+release b13171 on Intel Macs, the last one with an Intel Mac build
+(scripts/fetch-llama-server.sh).
 Source: https://github.com/ggml-org/llama.cpp
 
 MIT License
@@ -189,7 +191,7 @@ SOFTWARE.
 LLVM OpenMP runtime (libomp.dll; Apache-2.0 with LLVM Exceptions)
 --------------------
 
-Shipped with llama.cpp. Full text: resources/llama/LICENSE-LLVM-OpenMP.
+Shipped with llama.cpp on Windows. Full text: resources/llama/LICENSE-LLVM-OpenMP.
 
 OpenWhispr Text Edit 0.8B model (GNU AGPL-3.0)
 --------------------
@@ -216,8 +218,9 @@ https://www.gnu.org/licenses/agpl-3.0.html
 Qwen3.5-2B and Qwen3.5-0.8B (Apache-2.0)
 --------------------
 
-Offered only in the default (non-student) build, and downloaded only when the user
-chooses them, from
+Qwen3.5-2B is also what Prompt mode uses, in every edition. The 0.8B model is
+offered only in the default (non-student) build. Both are downloaded only when the
+user chooses them, from
 https://huggingface.co/unsloth/Qwen3.5-2B-GGUF and
 https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF (GGUF quantizations of
 Qwen/Qwen3.5-2B and Qwen/Qwen3.5-0.8B by the Qwen team, Alibaba Cloud).
@@ -247,7 +250,7 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
       Copyright (c) Individual contributors
   anstyle-wincon 3.0.11  [MIT OR Apache-2.0]  https://github.com/rust-cli/anstyle.git
       Copyright (c) Individual contributors
-  anyhow 1.0.102  [MIT OR Apache-2.0]  https://github.com/dtolnay/anyhow
+  anyhow 1.0.105  [MIT OR Apache-2.0]  https://github.com/dtolnay/anyhow
   arboard 3.6.1  [MIT OR Apache-2.0]  https://github.com/1Password/arboard
       Copyright (c) 2022 The Arboard contributors
   arrayvec 0.7.6  [MIT OR Apache-2.0]  https://github.com/bluss/arrayvec
@@ -337,7 +340,7 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
   console 0.16.3  [MIT]  https://github.com/console-rs/console
       Copyright (c) 2017 Armin Ronacher <armin.ronacher@active-4.com>
   convert_case 0.4.0  [MIT]  https://github.com/rutrum/convert-case
-  cookie 0.18.1  [MIT OR Apache-2.0]  https://github.com/SergioBenitez/cookie-rs
+  cookie 0.18.4  [MIT OR Apache-2.0]  https://github.com/SergioBenitez/cookie-rs
       Copyright 2017 Sergio Benitez
       Copyright 2014 Alex Chricton
       Copyright (c) 2017 Sergio Benitez
@@ -435,7 +438,7 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
       Copyright (c) 2024 Orson Peters
   foldhash 0.2.0  [Zlib]  https://github.com/orlp/foldhash
       Copyright (c) 2024 Orson Peters
-  form_urlencoded 1.2.2  [MIT OR Apache-2.0]  https://github.com/servo/rust-url
+  form_urlencoded 1.2.3  [MIT OR Apache-2.0]  https://github.com/servo/rust-url
       Copyright (c) 2013-2016 The rust-url developers
   fst 0.4.7  [Unlicense/MIT]  https://github.com/BurntSushi/fst
       Copyright (c) 2015 Andrew Gallant
@@ -487,7 +490,7 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
       Copyright (c) 2014 The Rust Project Developers
   global-hotkey 0.8.0  [Apache-2.0 OR MIT]  https://github.com/tauri-apps/global-hotkey
       Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy
-  h2 0.4.13  [MIT]  https://github.com/hyperium/h2
+  h2 0.4.21  [MIT]  https://github.com/hyperium/h2
       Copyright (c) 2017 h2 authors
   half 2.7.1  [MIT OR Apache-2.0]  https://github.com/VoidStarKat/half-rs
   handy-cpal 0.18.2  [Apache-2.0]  https://github.com/handy-computer/cpal
@@ -730,7 +733,7 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
   quote 1.0.44  [MIT OR Apache-2.0]  https://github.com/dtolnay/quote
   radium 0.7.0  [MIT]  https://github.com/bitvecto-rs/radium
       Copyright (c) 2019 kneecaw (Nika Layzell)
-  rand 0.8.5  [MIT OR Apache-2.0]  https://github.com/rust-random/rand
+  rand 0.8.8  [MIT OR Apache-2.0]  https://github.com/rust-random/rand
       Copyright 2018 Developers of the Rand project
       Copyright (c) 2014 The Rust Project Developers
   rand 0.9.4  [MIT OR Apache-2.0]  https://github.com/rust-random/rand
@@ -830,7 +833,7 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
   serde_core 1.0.228  [MIT OR Apache-2.0]  https://github.com/serde-rs/serde
   serde_derive 1.0.228  [MIT OR Apache-2.0]  https://github.com/serde-rs/serde
   serde_derive_internals 0.29.1  [MIT OR Apache-2.0]  https://github.com/serde-rs/serde
-  serde_json 1.0.149  [MIT OR Apache-2.0]  https://github.com/serde-rs/json
+  serde_json 1.0.157  [MIT OR Apache-2.0]  https://github.com/serde-rs/json
   serde_repr 0.1.20  [MIT OR Apache-2.0]  https://github.com/dtolnay/serde-repr
   serde_spanned 1.0.4  [MIT OR Apache-2.0]  https://github.com/toml-rs/toml
       Copyright (c) Individual contributors
@@ -984,7 +987,7 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
   tinyvec_macros 0.1.1  [MIT OR Apache-2.0 OR Zlib]  https://github.com/Soveu/tinyvec_macros
       Copyright 2020 Tomasz "Soveu" Marx
       Copyright (c) 2020 Soveu
-  tokio 1.49.0  [MIT]  https://github.com/tokio-rs/tokio
+  tokio 1.50.0  [MIT]  https://github.com/tokio-rs/tokio
       Copyright (c) Tokio Contributors
   tokio-macros 2.6.0  [MIT]  https://github.com/tokio-rs/tokio
       Copyright (c) 2019 Yoshua Wuyts
@@ -1060,7 +1063,7 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
       Copyright (c) 2019 Martin Algesten
   ureq-proto 0.5.3  [MIT OR Apache-2.0]  https://github.com/algesten/ureq-proto
       Copyright 2022 Martin Algesten
-  url 2.5.8  [MIT OR Apache-2.0]  https://github.com/servo/rust-url
+  url 2.5.9  [MIT OR Apache-2.0]  https://github.com/servo/rust-url
       Copyright (c) 2013-2025 The rust-url developers
   urlpattern 0.3.0  [MIT]  https://github.com/denoland/rust-urlpattern
       Copyright (c) 2021 the Deno authors
@@ -1086,8 +1089,8 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
       Copyright (c) 2018-2019 Sean McArthur
   web_atoms 0.2.5  [MIT OR Apache-2.0]  https://github.com/servo/html5ever
       Copyright (c) 2014 The html5ever Project Developers
-  webpki-root-certs 1.0.6  [CDLA-Permissive-2.0]  https://github.com/rustls/webpki-roots
-  webpki-roots 1.0.8  [CDLA-Permissive-2.0]  https://github.com/rustls/webpki-roots
+  webpki-root-certs 1.0.12  [CDLA-Permissive-2.0]  https://github.com/rustls/webpki-roots
+  webpki-roots 1.0.12  [CDLA-Permissive-2.0]  https://github.com/rustls/webpki-roots
   webview2-com 0.38.2  [MIT]  https://github.com/wravery/webview2-rs
   webview2-com-macros 0.8.1  [MIT]  https://github.com/wravery/webview2-rs
   webview2-com-sys 0.38.2  [MIT]  https://github.com/wravery/webview2-rs
@@ -1153,11 +1156,17 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
       Copyright (c) Microsoft Corporation.
   windows-strings 0.5.1  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
       Copyright (c) Microsoft Corporation.
+  windows-sys 0.48.0  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
+      Copyright (c) Microsoft Corporation.
+  windows-sys 0.52.0  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
+      Copyright (c) Microsoft Corporation.
   windows-sys 0.59.0  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
       Copyright (c) Microsoft Corporation.
   windows-sys 0.60.2  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
       Copyright (c) Microsoft Corporation.
   windows-sys 0.61.2  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
+      Copyright (c) Microsoft Corporation.
+  windows-targets 0.48.5  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
       Copyright (c) Microsoft Corporation.
   windows-targets 0.52.6  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
       Copyright (c) Microsoft Corporation.
@@ -1168,6 +1177,8 @@ Licence: https://www.apache.org/licenses/LICENSE-2.0
   windows-threading 0.2.1  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
       Copyright (c) Microsoft Corporation.
   windows-version 0.1.7  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
+      Copyright (c) Microsoft Corporation.
+  windows_x86_64_msvc 0.48.5  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
       Copyright (c) Microsoft Corporation.
   windows_x86_64_msvc 0.52.6  [MIT OR Apache-2.0]  https://github.com/microsoft/windows-rs
       Copyright (c) Microsoft Corporation.

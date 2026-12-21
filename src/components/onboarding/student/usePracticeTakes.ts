@@ -33,6 +33,8 @@ export type PracticeResult =
 export const usePracticeTakes = (resetKey: string) => {
   const field = useRef<HTMLTextAreaElement>(null);
   const [phase, setPhase] = useState<PracticePhase>("idle");
+  /** The key has done something at least once on this screen. */
+  const [heardKey, setHeardKey] = useState(false);
   const [result, setResult] = useState<PracticeResult>({ kind: "none" });
   /** Takes that typed their words with the current model. */
   const typedTakes = useRef(0);
@@ -68,6 +70,7 @@ export const usePracticeTakes = (resetKey: string) => {
   useEffect(() => {
     const offState = events.recordingStateEvent.listen(({ payload }) => {
       const p = payload.phase;
+      setHeardKey(true);
       if (p === "started") {
         // A new take starts with an empty box.
         if (field.current) field.current.value = "";
@@ -117,5 +120,11 @@ export const usePracticeTakes = (resetKey: string) => {
     };
   }, []);
 
-  return { field, phase, result, dismiss: () => setResult({ kind: "none" }) };
+  return {
+    field,
+    phase,
+    result,
+    heardKey,
+    dismiss: () => setResult({ kind: "none" }),
+  };
 };

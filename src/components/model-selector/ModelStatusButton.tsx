@@ -12,6 +12,8 @@ type ModelStatus =
 interface ModelStatusButtonProps {
   status: ModelStatus;
   displayText: string;
+  /** Words before the name, e.g. "Speech model:", so a bare name is not a mystery. */
+  prefix?: string;
   isDropdownOpen: boolean;
   /** Ready, and transcribing in the background. */
   busy?: boolean;
@@ -22,6 +24,7 @@ interface ModelStatusButtonProps {
 const ModelStatusButton: React.FC<ModelStatusButtonProps> = ({
   status,
   displayText,
+  prefix,
   isDropdownOpen,
   busy = false,
   onClick,
@@ -52,13 +55,21 @@ const ModelStatusButton: React.FC<ModelStatusButtonProps> = ({
 
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`flex items-center gap-2 hover:text-text transition-colors ${className}`}
-      title={`Model status: ${displayText}`}
+      aria-haspopup="listbox"
+      aria-expanded={isDropdownOpen}
+      className={`flex items-center gap-2 rounded-sm hover:text-text transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary ${className}`}
+      title={prefix ? `${prefix} ${displayText}` : displayText}
     >
-      <div className={`w-2 h-2 rounded-full ${getStatusColor(status)}`} />
-      <span className="max-w-28 truncate">{displayText}</span>
+      <div
+        aria-hidden="true"
+        className={`w-2 h-2 rounded-full ${getStatusColor(status)}`}
+      />
+      {prefix && <span className="text-ink-3">{prefix}</span>}
+      <span className="max-w-36 truncate">{displayText}</span>
       <svg
+        aria-hidden="true"
         className={`w-3 h-3 transition-transform ${isDropdownOpen ? "rotate-180" : ""}`}
         fill="none"
         stroke="currentColor"

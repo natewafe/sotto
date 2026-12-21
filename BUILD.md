@@ -35,7 +35,7 @@ bun run tauri dev
 powershell -ExecutionPolicy Bypass -File scripts\build-student.ps1
 ```
 
-This builds the "class mode" installer (NSIS, per-user, unsigned): app name **Sotto**, app id `com.nathan.sotto`, no cloud AI providers, no kept recordings, no update checks. It checks the tools, builds into `C:\b\target-stu`, checks the installer holds the needed DLLs and none of Handy's picture files, then prints the installer path, size and SHA-256. The student settings are turned on for that script only and put back afterwards. It fetches `llama-server` (pinned, SHA-256 checked) with `scripts\fetch-llama-server.ps1` if it is missing; that is the program that runs AI cleanup on your computer. For local AI cleanup in a normal build, run that script once too.
+This builds the "class mode" installer (NSIS, per-user, unsigned): app name **Sotto**, app id `com.nathan.sotto`, no cloud AI providers, no kept recordings, and signed update checks against this repository's GitHub releases (see `docs/privacy.md`). It checks the tools, builds into `C:\b\target-stu`, checks the installer holds the needed DLLs and none of Handy's picture files, then prints the installer path, size and SHA-256. The student settings are turned on for that script only and put back afterwards. It fetches `llama-server` (pinned, SHA-256 checked) with `scripts\fetch-llama-server.ps1` if it is missing; that is the program that runs AI cleanup on your computer. For local AI cleanup in a normal build, run that script once too.
 
 ## Build the normal (full) app
 

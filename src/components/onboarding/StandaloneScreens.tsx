@@ -6,6 +6,7 @@ import { usePermissions } from "./usePermissions";
 import { useOnboardingModels } from "./useOnboardingModels";
 import { downloadPick } from "./downloadPick";
 import { Permissions } from "./screens/Permissions";
+import { MacPermissions } from "./student/MacPermissions";
 import { Model } from "./screens/Model";
 
 /** Onboarding screens reused later: a revoked permission, a retired model. */
@@ -15,6 +16,8 @@ export const ReturningPermissions: React.FC<{ onComplete: () => void }> = ({
 }) => {
   const permissions = usePermissions(false);
   if (!permissions.checked) return null;
+  if (permissions.platform === "macos")
+    return <MacPermissions lost onContinue={onComplete} />;
   return <Permissions permissions={permissions} onContinue={onComplete} />;
 };
 

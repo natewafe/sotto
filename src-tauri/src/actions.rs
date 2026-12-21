@@ -507,6 +507,7 @@ pub(crate) struct ProcessedTranscription {
 fn cleanup_notice(error: &CleanupError) -> (NoticeCode, Option<String>) {
     match error {
         CleanupError::NotReady => (NoticeCode::AiCleanupNotReady, None),
+        CleanupError::TooLong => (NoticeCode::AiCleanupTooLong, None),
         CleanupError::TooSlow => (NoticeCode::AiCleanupTooSlow, None),
         CleanupError::Rejected(reason) => {
             (NoticeCode::AiCleanupSkipped, Some(format!("{reason:?}")))
@@ -522,6 +523,15 @@ fn cleanup_notice(error: &CleanupError) -> (NoticeCode, Option<String>) {
         CleanupError::StartFailed(detail) | CleanupError::Failed(detail) => {
             (NoticeCode::AiCleanupUnavailable, Some(detail.clone()))
         }
+    }
+}
+
+/// A long dictation that ran out of time is "too long", not "too slow": the
+/// user can do something about the length.
+fn long_text_error(error: CleanupError, parts: usize) -> CleanupError {
+    match error {
+        CleanupError::TooSlow if parts > 1 => CleanupError::TooLong,
+        other => other,
     }
 }
 
@@ -543,11 +553,43 @@ async fn local_post_process(
         );
     };
     let llm = Arc::clone(&llm);
-    let prompt = llm_server::system_prompt_for(settings);
-    match llm.clean(transcription, &prompt).await {
+    let mut prompt = llm_server::system_prompt_for(settings);
+    // The user's spellings, in the shape the OpenWhispr model was trained on
+    // (dictionary hint: 11 of 12 right against 5 without; see
+    // scripts/dictionary_hint_bench.py). The dictionary also runs afterwards.
+    if prompt == crate::local_cleanup::OPENWHISPR_TUNED_PROMPT.trim() {
+        let words = crate::dictionary::hint_words(
+            settings.dictionary_enabled,
+            &settings.dictionary_entries,
+            settings.dictionary_starter_pack,
+        );
+        if !words.is_empty() {
+            prompt = crate::local_cleanup::openwhispr_prompt_with_dictionary(&words);
+        }
+    }
+    match llm
+        .clean(transcription, &prompt, settings.spoken_edits)
+        .await
+    {
+        Ok(result) if result.parts_cleaned == 0 => {
+            let error = result
+                .first_error
+                .unwrap_or_else(|| CleanupError::Failed("nothing was cleaned".into()));
+            warn!("AI cleanup not used, typing the words as spoken: {error:?}");
+            (
+                PostProcessOutcome::Failed,
+                Some(cleanup_notice(&long_text_error(error, result.parts))),
+            )
+        }
         // Only filler was said: type it as spoken rather than nothing.
-        Ok(cleaned) if is_blank_transcription(&cleaned) => (PostProcessOutcome::Skipped, None),
-        Ok(cleaned) => (PostProcessOutcome::Done(cleaned), None),
+        Ok(result) if is_blank_transcription(&result.text) => (PostProcessOutcome::Skipped, None),
+        Ok(result) => {
+            // Some parts of a long dictation were typed as spoken.
+            let notice = result
+                .first_error
+                .map(|e| cleanup_notice(&long_text_error(e, result.parts)));
+            (PostProcessOutcome::Done(result.text), notice)
+        }
         Err(error) => {
             warn!("AI cleanup not used, typing the words as spoken: {error:?}");
             (PostProcessOutcome::Failed, Some(cleanup_notice(&error)))
@@ -561,13 +603,67 @@ pub(crate) async fn process_transcription_output(
     post_process: bool,
 ) -> ProcessedTranscription {
     let settings = get_settings(app);
-    let mut final_text = transcription.to_string();
-    let mut post_processed_text: Option<String> = None;
+    // Spoken edits ("scratch that") by fixed rules, with or without AI
+    // cleanup (PRODUCT.md section 2).
+    let mut final_text = if settings.spoken_edits {
+        crate::cleanup_rules::apply(transcription)
+    } else {
+        transcription.to_string()
+    };
+    let rules_changed = settings.spoken_edits && final_text != transcription.trim();
+    let mut post_processed_text: Option<String> = rules_changed.then(|| final_text.clone());
     let mut post_process_prompt: Option<String> = None;
     let mut post_process_failed = false;
     let mut post_process_notice = None;
 
-    if post_process && settings.post_process_provider_id == LOCAL_PROVIDER_ID {
+    // Prompt mode: on in settings, or by saying "prompt mode ..." first.
+    let (prompt_style, words) = crate::styles::choose_style(
+        settings.prompt_mode_enabled,
+        settings.prompt_mode_spoken_trigger,
+        &final_text,
+    );
+    final_text = words;
+    // Spelled fixes and the dictionary, before the AI step sees the words.
+    final_text = crate::dictionary::flow::before_ai(app, &settings, &final_text);
+
+    if prompt_style && final_text.split_whitespace().count() > crate::styles::MAX_WORDS {
+        post_process_failed = true;
+        post_process_notice = Some((
+            NoticeCode::PromptModeFallback,
+            Some(format!(
+                "This is longer than Prompt mode handles ({} words).",
+                crate::styles::MAX_WORDS
+            )),
+        ));
+    } else if prompt_style {
+        match tokio::time::timeout(
+            POST_PROCESS_TIMEOUT,
+            crate::styles::runner::rewrite_as_prompt(app, &final_text),
+        )
+        .await
+        {
+            Ok(Ok(prompt)) => {
+                post_processed_text = Some(prompt.clone());
+                post_process_prompt = Some(crate::styles::PROMPT_INSTRUCTION.trim().to_string());
+                final_text = prompt;
+            }
+            Ok(Err(error)) => {
+                warn!("Prompt mode not used, typing the words as spoken: {error:?}");
+                post_process_failed = true;
+                post_process_notice = Some((
+                    NoticeCode::PromptModeFallback,
+                    Some(crate::styles::runner::reason(&error)),
+                ));
+            }
+            Err(_) => {
+                post_process_failed = true;
+                post_process_notice = Some((
+                    NoticeCode::PromptModeFallback,
+                    Some("Prompt mode took too long.".to_string()),
+                ));
+            }
+        }
+    } else if post_process && settings.post_process_provider_id == LOCAL_PROVIDER_ID {
         let outcome = match tokio::time::timeout(
             POST_PROCESS_TIMEOUT,
             local_post_process(app, &settings, &final_text),
@@ -629,6 +725,15 @@ pub(crate) async fn process_transcription_output(
                 }
             }
         }
+    }
+
+    // The dictionary again, so the AI step cannot undo it.
+    final_text = crate::dictionary::flow::after_ai(&settings, &final_text);
+    if let Some(text) = post_processed_text.as_mut() {
+        *text = final_text.clone();
+    } else if final_text != transcription {
+        // Words were fixed without AI: History shows what was typed.
+        post_processed_text = Some(final_text.clone());
     }
 
     ProcessedTranscription {
@@ -745,7 +850,7 @@ impl ShortcutAction for TranscribeAction {
 
         // AI cleanup on this computer: start loading its model now, so the
         // load hides behind the speech. Does nothing while the switch is off.
-        if self.post_process || settings.post_process_enabled {
+        if self.post_process || settings.post_process_enabled || settings.prompt_mode_enabled {
             app.state::<Arc<LlmServerManager>>().prewarm();
         }
 
@@ -872,6 +977,7 @@ impl ShortcutAction for TranscribeAction {
                                                  // With the AI cleanup switch on, the normal talk key is cleaned too
                                                  // (PLAN.md 10.4); the second key stays as a per-dictation override.
         let post_process = self.post_process || get_settings(app).post_process_enabled;
+        // (Prompt mode needs no cleanup switch: it runs in process_transcription_output.)
         let cancel_generation = rm.cancel_generation();
 
         tauri::async_runtime::spawn(async move {
@@ -1098,6 +1204,13 @@ impl ShortcutAction for TranscribeAction {
                                                     TranscriptionOutcome::Failed,
                                                     Some(Notice::new(
                                                         NoticeCode::PasteBlockedElevated,
+                                                        NoticeSource::Dictation,
+                                                    )),
+                                                ),
+                                                Ok(utils::PasteOutcome::NeedsAccessibility) => (
+                                                    TranscriptionOutcome::Failed,
+                                                    Some(Notice::new(
+                                                        NoticeCode::AccessibilityLost,
                                                         NoticeSource::Dictation,
                                                     )),
                                                 ),

@@ -135,13 +135,20 @@ export const NoticePanel: React.FC = () => {
     ...notices
       .filter((notice) => isShown(notice.source))
       .map((notice) => {
-        const { title, explanation } = noticeDisplay(notice.code);
+        const { title, explanation, action } = noticeDisplay(notice.code);
         return {
           id: notice.source,
           level: notice.level,
           title: t(title),
           explanation: explanation?.(t),
           detail: notice.detail,
+          action: action && {
+            label: t(action.labelKey),
+            onClick: () => {
+              action.run();
+              useNoticeStore.getState().hide();
+            },
+          },
           onDismiss: () => dismiss(notice),
         };
       }),

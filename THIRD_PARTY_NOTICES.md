@@ -1,7 +1,9 @@
-# Third-party notices: local AI cleanup
+# Third-party notices: local AI cleanup and Prompt mode
 
-Parts added for AI cleanup on this computer (managers/llm_server.rs,
-local_cleanup.rs). scripts/gen-notices.py copies everything below the first
+Parts added for AI cleanup and Prompt mode on this computer
+(managers/llm_server.rs, local_cleanup.rs, styles/). Sotto itself is based on
+Handy by CJ Pais (MIT, see LICENSE); the Rust crates, JavaScript packages and
+speech models are listed in the installer's THIRD-PARTY-NOTICES.txt. scripts/gen-notices.py copies everything below the first
 "## " heading of this file into the student installer's notices file, so edit
 the licence texts here, then run that script again.
 
@@ -36,8 +38,10 @@ SOFTWARE.
 
 ## llama.cpp (MIT)
 
-llama-server and its libraries, release b13492, shipped in
-resources/llama/ (fetched by scripts/fetch-llama-server.ps1).
+llama-server and its libraries, shipped in resources/llama/: release b13492
+on Windows (scripts/fetch-llama-server.ps1) and on Apple Silicon Macs, and
+release b13171 on Intel Macs, the last one with an Intel Mac build
+(scripts/fetch-llama-server.sh).
 Source: https://github.com/ggml-org/llama.cpp
 
 MIT License
@@ -64,7 +68,7 @@ SOFTWARE.
 
 ## LLVM OpenMP runtime (libomp.dll; Apache-2.0 with LLVM Exceptions)
 
-Shipped with llama.cpp. Full text: resources/llama/LICENSE-LLVM-OpenMP.
+Shipped with llama.cpp on Windows. Full text: resources/llama/LICENSE-LLVM-OpenMP.
 
 ## OpenWhispr Text Edit 0.8B model (GNU AGPL-3.0)
 
@@ -89,8 +93,9 @@ https://www.gnu.org/licenses/agpl-3.0.html
 
 ## Qwen3.5-2B and Qwen3.5-0.8B (Apache-2.0)
 
-Offered only in the default (non-student) build, and downloaded only when the user
-chooses them, from
+Qwen3.5-2B is also what Prompt mode uses, in every edition. The 0.8B model is
+offered only in the default (non-student) build. Both are downloaded only when the
+user chooses them, from
 https://huggingface.co/unsloth/Qwen3.5-2B-GGUF and
 https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF (GGUF quantizations of
 Qwen/Qwen3.5-2B and Qwen/Qwen3.5-0.8B by the Qwen team, Alibaba Cloud).

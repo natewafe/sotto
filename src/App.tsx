@@ -15,6 +15,8 @@ import {
 import "./App.css";
 import SecureInputWarning from "./components/SecureInputWarning";
 import Footer from "./components/footer";
+import { UpdateBanner } from "./components/update-checker/UpdateBanner";
+import { UpdateScheduler } from "./components/update-checker/UpdateScheduler";
 import { OnboardingFlow } from "./components/onboarding/OnboardingFlow";
 import { StudentOnboardingFlow } from "./components/onboarding/student/StudentOnboardingFlow";
 import ModelMigration from "./components/onboarding/ModelMigration";
@@ -42,7 +44,11 @@ import { useSettingsStore } from "./stores/settingsStore";
 import { commands } from "@/bindings";
 import { deleteRetiredModel } from "@/lib/models/retired";
 import { NoticePanel } from "@/components/notices/NoticePanel";
+import { DictionaryOffers } from "@/components/settings/dictionary/DictionaryOffers";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
+import { useMacPermissionWatch } from "@/hooks/useMacPermissionWatch";
+import { listen } from "@tauri-apps/api/event";
+import { NAVIGATE_EVENT, navigate, sectionFromEvent } from "@/lib/navigation";
 
 // flow is first-run onboarding; the rest are single screens for returning users.
 type OnboardingStep =
@@ -90,8 +96,7 @@ function App() {
   // Set when a returning user's selected model is a retired (ONNX) model that
   // is still on disk: they must update it before the app can transcribe.
   const [migrationModelId, setMigrationModelId] = useState<string | null>(null);
-  const [currentSection, setCurrentSection] =
-    useState<SidebarSection>("general");
+  const [currentSection, setCurrentSection] = useState<SidebarSection>("home");
   const showHistory = useCallback(() => setCurrentSection("history"), []);
   const { settings, updateSetting } = useSettings();
   const direction = getLanguageDirection(i18n.language);
@@ -113,6 +118,27 @@ function App() {
   useEffect(() => {
     checkOnboardingStatus();
   }, []);
+
+  // Any screen or message can ask to open a page (see lib/navigation.ts).
+  useEffect(() => {
+    const open = (event: Event) => {
+      const section = sectionFromEvent(event);
+      if (!section || !(section in SECTIONS_CONFIG)) return;
+      // A page that is hidden (or not built yet) is not somewhere to go.
+      const target = SECTIONS_CONFIG[section as SidebarSection];
+      if (target.enabled(settings))
+        setCurrentSection(section as SidebarSection);
+    };
+    window.addEventListener(NAVIGATE_EVENT, open);
+    // The tray menu asks the same way ("How to use Sotto").
+    const fromTray = listen<string>("navigate-section", ({ payload }) =>
+      navigate(payload),
+    );
+    return () => {
+      window.removeEventListener(NAVIGATE_EVENT, open);
+      fromTray.then((off) => off());
+    };
+  }, [settings]);
 
   // Initialize RTL direction when language changes
   useEffect(() => {
@@ -156,6 +182,13 @@ function App() {
           .catch(() => {});
     }
   }, [onboardingStep, refreshAudioDevices, refreshOutputDevices]);
+
+  // macOS: a permission switched off after setup brings the setup guidance
+  // back, instead of dictation failing without a word.
+  useMacPermissionWatch(onboardingStep === "done", () => {
+    commands.showMainWindowCommand().catch(() => {});
+    setOnboardingStep("permissions");
+  });
 
   // Handle keyboard shortcuts for debug mode toggle
   useEffect(() => {
@@ -372,6 +405,7 @@ function App() {
             <WhatsNewGate />
           </ErrorBoundary>
         )}
+        <UpdateBanner />
         {/* Main content area that takes remaining space */}
         <div className="flex-1 flex overflow-hidden">
           <Sidebar
@@ -407,7 +441,9 @@ function App() {
   return (
     <>
       {content}
+      <UpdateScheduler />
       <NoticePanel />
+      <DictionaryOffers />
     </>
   );
 }

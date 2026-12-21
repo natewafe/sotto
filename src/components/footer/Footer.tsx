@@ -3,7 +3,6 @@ import { getVersion } from "@tauri-apps/api/app";
 
 import ModelSelector from "../model-selector";
 import UpdateChecker from "../update-checker";
-import { isStudentEdition } from "@/lib/edition";
 import NoticeChip from "./NoticeChip";
 import TranscriptionStatus from "./TranscriptionStatus";
 
@@ -39,13 +38,8 @@ const Footer: React.FC<FooterProps> = ({ onShowHistory }) => {
         <div className="flex items-center gap-3">
           {/* Update Status */}
           <div className="flex items-center gap-1">
-            {/* Students get no updates in the app: nothing to say about them. */}
-            {!isStudentEdition && (
-              <>
-                <UpdateChecker />
-                <span>•</span>
-              </>
-            )}
+            <UpdateChecker />
+            <span>•</span>
             {/* eslint-disable-next-line i18next/no-literal-string */}
             <span>v{version}</span>
           </div>

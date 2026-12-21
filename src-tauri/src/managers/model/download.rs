@@ -137,7 +137,7 @@ impl ModelManager {
     }
 
     /// Computes the SHA256 hex digest of a file, reading in 64KB chunks to handle large models.
-    fn compute_sha256(path: &Path) -> Result<String> {
+    pub(super) fn compute_sha256(path: &Path) -> Result<String> {
         let mut file = File::open(path)?;
         let mut hasher = Sha256::new();
         let mut buffer = [0u8; 65536];
@@ -303,8 +303,12 @@ impl ModelManager {
             info!("Starting fresh download of {} from {}", model_id, url);
         }
 
+        // HTTPS only, redirects included: a redirect to plain HTTP would let
+        // anyone on the network see or slow the download. (The file's hash is
+        // checked either way.) Tests use a local plain-HTTP server.
         let client = reqwest::Client::builder()
             .connect_timeout(HTTP_CONNECT_TIMEOUT)
+            .https_only(cfg!(not(test)))
             .build()?;
         let mut request = client.get(url);
         if resume_from > 0 {

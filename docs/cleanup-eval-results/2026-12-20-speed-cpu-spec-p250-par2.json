@@ -1,0 +1,25 @@
+{
+  "args": {
+    "server": "llama-server (b13492)",
+    "model": "openwhispr-text-edit-0.8b-v1-Q8_0.gguf",
+    "device": "cpu",
+    "spec": true,
+    "parallel": 2,
+    "ctx": 8192,
+    "part_words": 250,
+    "repeat": 1,
+    "lengths": "600",
+    "threads": 0
+  },
+  "load_s": 2.7661635000258684,
+  "rows": [
+    {
+      "words": 600,
+      "parts": 3,
+      "first_s": 8.736,
+      "warm_median_s": 7.988,
+      "warm_min_s": 7.988,
+      "cut_off": false
+    }
+  ]
+}

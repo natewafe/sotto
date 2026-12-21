@@ -33,6 +33,15 @@ pub fn init_shortcuts(app: &AppHandle) {
 
         if let Err(e) = register_shortcut(app, binding) {
             error!("Failed to register shortcut {} during init: {}", id, e);
+            if id == "transcribe" {
+                crate::notices::raise_without_overlay(
+                    app,
+                    crate::notices::Notice::new(
+                        crate::notices::NoticeCode::ShortcutInUse,
+                        crate::notices::NoticeSource::Dictation,
+                    ),
+                );
+            }
         }
     }
 }

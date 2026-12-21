@@ -445,6 +445,15 @@ pub fn init_shortcuts(app: &AppHandle) -> Result<(), String> {
                 "Failed to register handy-keys shortcut {} during init: {}",
                 id, e
             );
+            if id == "transcribe" {
+                crate::notices::raise_without_overlay(
+                    app,
+                    crate::notices::Notice::new(
+                        crate::notices::NoticeCode::ShortcutInUse,
+                        crate::notices::NoticeSource::Dictation,
+                    ),
+                );
+            }
         }
     }
 

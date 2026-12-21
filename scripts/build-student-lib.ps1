@@ -5,7 +5,12 @@
 # The default is a folder of its own; the repo's own src-tauri\target is refused,
 # because the owner's normal build (and his running handy.exe) lives there.
 function Resolve-StudentTargetDir {
-  param([string]$Requested, [Parameter(Mandatory = $true)][string]$RepoRoot, [string]$Default = 'C:\b\target-stu')
+  param([string]$Requested, [Parameter(Mandatory = $true)][string]$RepoRoot, [string]$Default = '')
+  # The default is a short folder of its own. Nathan's machine has C:\b; a
+  # GitHub runner does not, so it falls back to a short folder under TEMP.
+  if (-not $Default) {
+    $Default = if (Test-Path 'C:\b') { 'C:\b\target-stu' } else { Join-Path ([System.IO.Path]::GetTempPath()) 'sotto-target' }
+  }
   $dir = if ($Requested) { $Requested } else { $Default }
   $full = [System.IO.Path]::GetFullPath($dir).TrimEnd('\')
   $tauriDir = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot 'src-tauri')).TrimEnd('\')

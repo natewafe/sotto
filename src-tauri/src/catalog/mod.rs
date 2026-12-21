@@ -407,6 +407,27 @@ pub fn mirror_fallbacks(model_id: &str) -> Vec<MirrorFile> {
     )
 }
 
+/// The pinned SHA-256 of an offered catalog model's file (`model_id` is the
+/// registry id, `"{repo_id}/{filename}"`). Every download of it, from Hugging
+/// Face or a mirror, must match this before Sotto uses the file.
+pub fn offered_file_sha256(model_id: &str) -> Option<String> {
+    transcription_models()
+        .filter(|m| m.is_offered())
+        .find_map(|m| {
+            m.files
+                .values()
+                .find(|f| format!("{}/{}", m.repository, f.filename) == model_id)
+                .map(|f| f.sha256.clone())
+        })
+}
+
+impl LanguageDetectorFile {
+    /// The pinned SHA-256 of the detector's file.
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
+}
+
 /// Ordered mirror URLs for the language detector's file.
 pub fn language_detector_mirrors() -> Vec<MirrorFile> {
     LANGUAGE_DETECTOR.as_ref().map_or_else(Vec::new, |d| {

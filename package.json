@@ -1,7 +1,7 @@
 {
   "name": "sotto-app",
   "private": true,
-  "version": "0.10.3",
+  "version": "0.11.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -18,7 +18,10 @@
     "test:keyboard": "bun src/lib/utils/keyboard.test.ts",
     "test:edition": "bun src/lib/edition.test.ts",
     "test:student": "bun src/lib/studentModels.test.ts && bun src/components/onboarding/student/practiceJudge.test.ts",
+    "test:macperms": "bun src/components/onboarding/student/macAccess.test.ts",
     "test:about": "bun src/components/settings/about/studentAbout.test.ts",
+    "test:updates": "bun src/lib/updates.test.ts",
+    "test:ux": "bun src/lib/dictationStatus.test.ts && bun src/lib/tips.test.ts && bun src/lib/micLevel.test.ts && bun src/lib/navigation.test.ts && bun src/lib/uxStrings.test.ts",
     "test:portable": "bun src/components/update-checker/portableInstaller.test.ts",
     "test:history": "bun src/components/settings/history/historyText.test.ts && bun src/components/settings/history/clipboard.test.ts",
     "test:playwright": "playwright test",

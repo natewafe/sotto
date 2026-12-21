@@ -60,6 +60,31 @@ fn write_text_to_clipboard(app_handle: &AppHandle, text: &str) -> Result<(), Str
         .map_err(|e| format!("Failed to write to clipboard: {}", e))
 }
 
+/// Puts text on the clipboard only to paste it (or to put the user's own
+/// clipboard back). On Windows it is marked so clipboard history (Win+V) and
+/// cloud clipboard skip it: otherwise every dictation would stay in the
+/// history list, or be uploaded when "sync across devices" is on, and putting
+/// back a password a password manager had copied privately would add it there.
+fn write_private_text_to_clipboard(app_handle: &AppHandle, text: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    match write_private_text_windows(text) {
+        Ok(()) => return Ok(()),
+        Err(e) => log::warn!("Could not write to the clipboard privately ({e}); writing normally"),
+    }
+    write_text_to_clipboard(app_handle, text)
+}
+
+#[cfg(windows)]
+fn write_private_text_windows(text: &str) -> Result<(), arboard::Error> {
+    use arboard::SetExtWindows;
+    let mut clipboard = arboard::Clipboard::new()?;
+    clipboard
+        .set()
+        .exclude_from_history()
+        .exclude_from_cloud()
+        .text(text)
+}
+
 fn finish_clipboard_paste(
     paste_result: Result<(), String>,
     paste_delay_after_ms: u64,
@@ -107,7 +132,7 @@ fn paste_via_clipboard(
     };
 
     // Write text to clipboard first
-    if let Err(e) = write_text_to_clipboard(app_handle, text) {
+    if let Err(e) = write_private_text_to_clipboard(app_handle, text) {
         #[cfg(target_os = "linux")]
         if let Some(saved) = saved_primary {
             crate::primary_selection::restore(saved);
@@ -149,7 +174,7 @@ fn paste_via_clipboard(
         // an image is only restored when the clipboard held no text at all, which is
         // the case that used to silently wipe screenshots.
         if let Some(clipboard_content) = saved_text {
-            let _ = write_text_to_clipboard(app_handle, &clipboard_content);
+            let _ = write_private_text_to_clipboard(app_handle, &clipboard_content);
         } else if let Some(image) = saved_image {
             info!("Restoring image to clipboard");
             let _ = clipboard.write_image(&image);
@@ -884,6 +909,9 @@ pub enum PasteOutcome {
     Pasted,
     /// The focused window takes no input from Handy, so nothing arrived.
     Blocked,
+    /// macOS Accessibility is off for Sotto, so key presses would be dropped
+    /// without a word. The text was put on the clipboard instead.
+    NeedsAccessibility,
 }
 
 /// Whether `paste_method` works by sending keystrokes to the focused window.
@@ -902,6 +930,18 @@ fn sends_keys(paste_method: PasteMethod) -> bool {
 pub fn paste(text: String, app_handle: AppHandle) -> Result<PasteOutcome, String> {
     let _paste = PASTE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let settings = get_settings(&app_handle);
+
+    // macOS drops the key presses of a program without Accessibility and does
+    // not say so (it can be switched off after setup, or lost on an update of
+    // an unsigned app). Keep the text on the clipboard and report it.
+    if sends_keys(settings.paste_method) && !crate::mac_access::accessibility_trusted() {
+        log::warn!("Accessibility is off for Sotto: text left on the clipboard");
+        app_handle
+            .clipboard()
+            .write_text(text)
+            .map_err(|e| format!("clipboard write failed: {e}"))?;
+        return Ok(PasteOutcome::NeedsAccessibility);
+    }
 
     // Windows drops the keystrokes Handy sends to an elevated window and may
     // not say so, so ask before pasting instead of trusting the result. The
@@ -994,6 +1034,9 @@ fn paste_as_configured(
             )?
         }
         PasteMethod::ExternalScript => {
+            if !crate::edition::allows_external_script_paste() {
+                return Err("The external script paste method is not available".to_string());
+            }
             let script_path = settings
                 .external_script_path
                 .as_ref()
@@ -1023,6 +1066,58 @@ fn paste_as_configured(
 
 #[cfg(test)]
 mod tests {
+    /// The transcript put on the clipboard to paste it carries the formats
+    /// that tell Windows not to keep it in clipboard history or upload it.
+    #[cfg(windows)]
+    #[test]
+    fn pasted_text_is_kept_out_of_windows_clipboard_history_and_cloud() {
+        use windows::core::w;
+        use windows::Win32::System::DataExchange::{
+            CloseClipboard, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW,
+        };
+        let before = arboard::Clipboard::new()
+            .and_then(|mut c| c.get_text())
+            .ok();
+        // Another program may hold the clipboard for a moment: try again.
+        let mut wrote = super::write_private_text_windows("sotto clipboard test");
+        for _ in 0..50 {
+            if wrote.is_ok() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            wrote = super::write_private_text_windows("sotto clipboard test");
+        }
+        wrote.unwrap();
+        let (history, cloud) = unsafe {
+            let history = RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory"));
+            let cloud = RegisterClipboardFormatW(w!("CanUploadToCloudClipboard"));
+            let mut opened = false;
+            for _ in 0..50 {
+                if OpenClipboard(None).is_ok() {
+                    opened = true;
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            assert!(opened, "clipboard busy");
+            let found = (
+                IsClipboardFormatAvailable(history).is_ok(),
+                IsClipboardFormatAvailable(cloud).is_ok(),
+            );
+            let _ = CloseClipboard();
+            found
+        };
+        let text = arboard::Clipboard::new()
+            .and_then(|mut c| c.get_text())
+            .unwrap();
+        if let Some(before) = before {
+            let _ = super::write_private_text_windows(&before);
+        }
+        assert_eq!(text, "sotto clipboard test");
+        assert!(history, "no CanIncludeInClipboardHistory format");
+        assert!(cloud, "no CanUploadToCloudClipboard format");
+    }
+
     use super::*;
     use std::cell::Cell;
 

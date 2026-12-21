@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
 import type { OSType } from "@/lib/utils/keyboard";
@@ -7,8 +7,12 @@ import { Button } from "../../ui/Button";
 import { Keycaps } from "../../shared/Keycaps";
 import { MicrophoneDropdown } from "../../settings/MicrophoneSelector";
 import { OnboardingShell, ScreenHeader } from "../OnboardingShell";
+import { MicMeter } from "./MicMeter";
 import { PRACTICE_SENTENCE } from "./practiceJudge";
 import { usePracticeTakes } from "./usePracticeTakes";
+
+/** How long the keys can do nothing before the help card appears. */
+const STUCK_AFTER_MS = 15_000;
 
 /** What the slow-laptop card needs to offer the Light model. */
 export interface LightOffer {
@@ -54,6 +58,18 @@ export const Practice: React.FC<PracticeProps> = ({
   /** They chose to stay on Standard after the slow warning. */
   const [kept, setKept] = useState(false);
   useEffect(() => setKept(false), [modelKey]);
+
+  // The microphone heard nothing while listening (live, from the meter).
+  const [micDead, setMicDead] = useState(false);
+  const onDead = useCallback((dead: boolean) => setMicDead(dead), []);
+  // The keys did nothing for a while: say what to try instead of leaving
+  // someone staring at an empty box.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), STUCK_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const stuck = waited && !takes.heardKey;
 
   const silent = result.kind === "silent";
   useEffect(() => {
@@ -223,6 +239,22 @@ export const Practice: React.FC<PracticeProps> = ({
               : "border-line-strong"
           }`}
         />
+        <MicMeter listening={takes.phase === "listening"} onDead={onDead} />
+        {micDead && takes.phase === "listening" && (
+          <div className="mt-[8px] w-full text-start">
+            <Problem
+              title={t("student.practice.deadTitle")}
+              sub={t("student.practice.deadSub")}
+            >
+              <div
+                className="mt-[8px] inline-block"
+                onMouseDown={(ev) => ev.preventDefault()}
+              >
+                <MicrophoneDropdown placement="above" tone="neutral" />
+              </div>
+            </Problem>
+          </div>
+        )}
         <div
           className="mt-[12px] w-full text-start"
           role="status"
@@ -230,6 +262,24 @@ export const Practice: React.FC<PracticeProps> = ({
         >
           {status}
         </div>
+        {stuck && (
+          <div className="mt-[8px] w-full rounded-panel border-[1.5px] border-warning bg-warning-wash p-[14px] text-start">
+            <div className="font-semibold">
+              {t("student.practice.stuckTitle")}
+            </div>
+            <p className="m-0 mt-[4px] text-small text-ink-2">
+              {t("student.practice.stuckBody")}
+            </p>
+            <Button
+              className="mt-[10px]"
+              variant="outline"
+              size="md"
+              onClick={onBack}
+            >
+              {t("student.practice.stuckButton")}
+            </Button>
+          </div>
+        )}
         {slowOffer && light && (
           <SlowCard
             light={light}
